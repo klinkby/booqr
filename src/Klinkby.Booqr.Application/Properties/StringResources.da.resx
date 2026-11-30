@@ -57,6 +57,9 @@
     <data name="UserHasFutureCalendarEntries" xml:space="preserve">
         <value>Bruger {0} har fremtidige kalenderaftaler, som skal fjernes, før rollen kan ændres til {1}.</value>
     </data>
+    <data name="DeleteUserHasFutureEntries" xml:space="preserve">
+        <value>Bruger {0} har fremtidige kalenderaftaler eller tidsbestillinger, som skal fjernes, før brugeren kan slettes.</value>
+    </data>
     <data name="BookingNotFound" xml:space="preserve">
         <value>Tidsbestilling {0} blev ikke fundet.</value>
     </data>

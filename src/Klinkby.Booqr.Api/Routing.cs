@@ -591,6 +591,7 @@ internal static class Routing
                     .Execute(request, cancellation)
                     .ToNoContent())
             .RequireAuthorization(UserRole.Admin)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("deleteUser")
             .WithSummary("Delete a user");
     }

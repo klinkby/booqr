@@ -76,4 +76,14 @@ public interface ICalendarRepository : IRepository<CalendarEvent>
     /// <param name="cancellation">A token to cancel the operation.</param>
     /// <returns>A task whose result is <c>true</c> if such an event exists; otherwise <c>false</c>.</returns>
     Task<bool> HasFutureEvents(int employeeId, DateTime from, CancellationToken cancellation = default);
+
+    /// <summary>
+    ///     Determines whether the user has any non-deleted calendar entry ending after the given time, either as the
+    ///     employee (vacancy or booked slot) or as the customer of a non-deleted booking.
+    /// </summary>
+    /// <param name="userId">The unique identifier of the employee or customer.</param>
+    /// <param name="from">The point in time after which an entry's end counts as future.</param>
+    /// <param name="cancellation">A token to cancel the operation.</param>
+    /// <returns>A task whose result is <c>true</c> if such an entry exists; otherwise <c>false</c>.</returns>
+    Task<bool> HasFutureEntries(int userId, DateTime from, CancellationToken cancellation = default);
 }

@@ -123,6 +123,12 @@ namespace Klinkby.Booqr.Application.Properties {
             }
         }
         
+        internal static string DeleteUserHasFutureEntries {
+            get {
+                return ResourceManager.GetString("DeleteUserHasFutureEntries", resourceCulture);
+            }
+        }
+        
         internal static string BookingNotFound {
             get {
                 return ResourceManager.GetString("BookingNotFound", resourceCulture);
