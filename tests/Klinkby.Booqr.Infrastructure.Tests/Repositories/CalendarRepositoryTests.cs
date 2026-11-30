@@ -8,6 +8,8 @@ public sealed class CalendarRepositoryTests(ServiceProviderFixture serviceProvid
     private readonly ILocationRepository
         _locations = serviceProvider.Services.GetRequiredService<ILocationRepository>();
 
+    private readonly IBookingRepository _bookings = serviceProvider.Services.GetRequiredService<IBookingRepository>();
+    private readonly IServiceRepository _services = serviceProvider.Services.GetRequiredService<IServiceRepository>();
     private readonly ICalendarRepository _sut = serviceProvider.Services.GetRequiredService<ICalendarRepository>();
     private readonly ITransaction _transaction = serviceProvider.Services.GetRequiredService<ITransaction>();
     private readonly IUserRepository _users = serviceProvider.Services.GetRequiredService<IUserRepository>();
@@ -320,6 +322,57 @@ public sealed class CalendarRepositoryTests(ServiceProviderFixture serviceProvid
         }
 
         Assert.True(future);
+        Assert.False(past);
+        Assert.False(deleted);
+        Assert.False(other);
+    }
+
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_Entries_WHEN_HasFutureEntries_THEN_TrueOnlyForLiveFutureEntryOfEmployeeOrCustomer(
+        Service service, Location location, User employee, User customer, User otherCustomer,
+        User deletedBookingCustomer, User pastCustomer, Booking booking, DateTime t0, TimeSpan duration)
+    {
+        bool asCustomer;
+        bool asEmployee;
+        bool past;
+        bool deleted;
+        bool other;
+        await _transaction.Begin();
+        try
+        {
+            var serviceId = await _services.Add(service);
+            var locationId = await _locations.Add(location);
+            var employeeId = await _users.Add(employee with { Role = UserRole.Employee });
+            var customerId = await _users.Add(customer with { Role = UserRole.Customer });
+            var otherId = await _users.Add(otherCustomer with { Role = UserRole.Customer });
+            var deletedId = await _users.Add(deletedBookingCustomer with { Role = UserRole.Customer });
+            var pastId = await _users.Add(pastCustomer with { Role = UserRole.Customer });
+
+            async Task<int> AddBooked(int forCustomerId, DateTime start)
+            {
+                var bookingId = await _bookings.Add(booking with { CustomerId = forCustomerId, ServiceId = serviceId });
+                await _sut.Add(new CalendarEvent(employeeId, locationId, bookingId, start, start.Add(duration)));
+                return bookingId;
+            }
+
+            await AddBooked(customerId, t0);
+            await AddBooked(pastId, t0.Add(duration));
+            await _bookings.Delete(await AddBooked(deletedId, t0.Add(2 * duration)), CancellationToken.None);
+
+            asCustomer = await _sut.HasFutureEntries(customerId, t0);
+            asEmployee = await _sut.HasFutureEntries(employeeId, t0);
+            past = await _sut.HasFutureEntries(pastId, t0.Add(3 * duration));
+            deleted = await _sut.HasFutureEntries(deletedId, t0);
+            other = await _sut.HasFutureEntries(otherId, t0);
+        }
+        finally
+        {
+            await _transaction.Rollback();
+        }
+
+        Assert.True(asCustomer);
+        Assert.True(asEmployee);
         Assert.False(past);
         Assert.False(deleted);
         Assert.False(other);

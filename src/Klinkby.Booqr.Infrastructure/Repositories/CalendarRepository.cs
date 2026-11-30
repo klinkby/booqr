@@ -52,6 +52,23 @@ internal sealed partial class CalendarRepository(IConnectionProvider connectionP
             new { employeeId, from });
     }
 
+    public async Task<bool> HasFutureEntries(int userId, DateTime from, CancellationToken cancellation = default)
+    {
+        DbConnection connection = await connectionProvider.GetConnection(cancellation);
+        return await connection.ExecuteScalarAsync<bool>(
+            $"""
+             SELECT EXISTS(SELECT 1
+                           FROM {TableName}
+                           WHERE employeeid = @userId AND deleted IS NULL AND endtime > @from)
+                 OR EXISTS(SELECT 1
+                           FROM bookings b
+                           JOIN {TableName} c ON c.bookingid = b.id
+                           WHERE b.customerid = @userId AND b.deleted IS NULL
+                             AND c.deleted IS NULL AND c.endtime > @from)
+             """,
+            new { userId, from });
+    }
+
     #region IRepository
 
     public async IAsyncEnumerable<CalendarEvent> GetAll(IPageQuery pageQuery,
