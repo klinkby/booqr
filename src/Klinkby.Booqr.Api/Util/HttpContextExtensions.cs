@@ -24,6 +24,9 @@ internal static class HttpContextExtensions
     internal static void SetNoStore(this HttpContext context) =>
         context.Response.Headers.CacheControl = "no-store";
 
+    internal static void SetPrivateCache(this HttpContext context, int timeout = 86400) =>
+        context.Response.Headers.CacheControl = $"private, max-age={timeout}";
+
     /// <summary>
     ///     Marks a response whose text was localized from <c>Accept-Language</c>: tells caches the body varies by it
     ///     and labels the language chosen. Call only for responses whose text came from the localized resources.

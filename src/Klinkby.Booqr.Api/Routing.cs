@@ -3,7 +3,6 @@ using System.Net.Mime;
 using Klinkby.Booqr.Application.Commands.CalendarFeeds;
 using Klinkby.Booqr.Application.Commands.Employees;
 using Klinkby.Booqr.Application.Models;
-using Klinkby.Booqr.Api.Models;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
 
@@ -89,10 +88,11 @@ internal static class Routing
                     CancellationToken cancellation) =>
                 {
                     TenancySettings settings = tenancyOptions.Value;
-                    var slug = Klinkby.Booqr.Api.Util.ApplicationBuilderExtensions.ExtractTenantSlug(
+                    var slug = Util.ApplicationBuilderExtensions.ExtractTenantSlug(
                         context.Request.Host.Host, settings.BaseDomain, settings.ReservedSubdomains);
 
                     Tenant? tenant = slug is null ? null : await tenantRepository.GetBySlug(slug, cancellation);
+                    context.SetPrivateCache();
                     return tenant is null
                         ? TenantProblems.NotFound()
                         : TypedResults.Ok(new TenantResponse(tenant.DisplayName, tenant.Slug));
