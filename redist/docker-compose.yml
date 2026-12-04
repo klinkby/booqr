@@ -162,7 +162,7 @@ services:
           cpus: '0.1'
 
   postgres:
-    image: postgres:18-alpine3.24
+    image: postgres:19-alpine3.24
     env_file:
       - ./env/postgres.env
     environment:
