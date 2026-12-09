@@ -1,5 +1,4 @@
 ﻿using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using System.Text.Json.Serialization;
 using System.Threading.Channels;
 using Microsoft.Extensions.Options;
@@ -40,7 +39,8 @@ public sealed partial class ResetPasswordCommand(
         User? user = await userRepository.GetByEmail(query.Email, cancellation);
         if (user != null)
         {
-            Message message = ComposeMessage(user, query.Authority);
+            Message message = user.ComposePasswordResetMessage(query.Authority, _settings, expiringQueryString,
+                tenantContext.DisplayName);
             _log.Enqueue(message.Id);
             await channelWriter.WriteAsync(message, cancellation);
         }
@@ -52,22 +52,6 @@ public sealed partial class ResetPasswordCommand(
 
         return true;
     }
-
-    private Message ComposeMessage(User user, string authority) =>
-        EmbeddedResource.Properties_PasswordReset_handlebars.ComposeMessage(
-            user.Email,
-            MailResources.ResetPasswordSubject,
-            tenantContext.DisplayName,
-            new()
-            {
-                ["name"] = user.Name ?? user.Email,
-                ["resetlink"] = authority
-                                + _settings.ResetPath
-                                + expiringQueryString.Create(
-                                    TimeSpan.FromHours(_settings.ResetTimeoutHours),
-                                    user.GetPasswordResetParameters()),
-                ["expiryhours"] = _settings.ResetTimeoutHours.ToString(CultureInfo.InvariantCulture)
-            });
 
     [ExcludeFromCodeCoverage]
     private sealed partial class LoggerMessages(ILogger logger)

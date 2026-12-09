@@ -1,5 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
+using System.Security.Cryptography;
 using System.Text.Json.Serialization;
 using System.Threading.Channels;
 using Klinkby.Booqr.Application.Util;
@@ -39,15 +39,48 @@ public sealed partial class SignUpCommand(
     IActivityRecorder activityRecorder,
     IOptions<PasswordSettings> passwordSettings,
     ITenantContext tenantContext,
+    TimeProvider timeProvider,
     ILogger<SignUpCommand> logger
-) : ICommand<SignUpRequest, Task<Result<int>>>
+) : ICommand<SignUpRequest, Task<Result<bool>>>
 {
+    // Every outcome answers no sooner than this plus a random jitter, so the response time doesn't
+    // reveal whether the email already exists (the new-user path does extra database round trips).
+    internal static readonly TimeSpan MinResponseTime = TimeSpan.FromMilliseconds(100);
+    internal const int MaxJitterMilliseconds = 50;
+
     private readonly LoggerMessages _log = new(logger);
     private readonly PasswordSettings _settings = passwordSettings.Value;
 
-    public async Task<Result<int>> Execute(SignUpRequest query, CancellationToken cancellation = default)
+    public async Task<Result<bool>> Execute(SignUpRequest query, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(query);
+
+        long started = timeProvider.GetTimestamp();
+        Result<bool> result = await SignUp(query, cancellation);
+        TimeSpan jitter = TimeSpan.FromMilliseconds(RandomNumberGenerator.GetInt32(MaxJitterMilliseconds + 1));
+        TimeSpan remaining = MinResponseTime + jitter - timeProvider.GetElapsedTime(started);
+        if (remaining > TimeSpan.Zero)
+        {
+            await Task.Delay(remaining, timeProvider, cancellation);
+        }
+
+        return result;
+    }
+
+    private async Task<Result<bool>> SignUp(SignUpRequest query, CancellationToken cancellation)
+    {
+        User? existing = await userRepository.GetByEmail(query.Email, cancellation);
+        if (existing is not null)
+        {
+            // Anti user-enumeration: answer exactly like a fresh sign-up (no id either way), and mail
+            // the existing user a password reset instead.
+            // (A concurrent duplicate insert still surfaces as a 409 from the unique index.)
+            Message reset = existing.ComposePasswordResetMessage(query.Authority, _settings, expiringQueryString,
+                tenantContext.DisplayName);
+            _log.EnqueueExisting(reset.Id);
+            await channelWriter.WriteAsync(reset, cancellation);
+            return true;
+        }
 
         _log.CreateUser(query.Email);
 
@@ -57,30 +90,16 @@ public sealed partial class SignUpCommand(
         newUser = await userRepository.GetById(userId, cancellation)
                   ?? throw new InvalidOperationException($"Failed to retrieve newly created user with ID {userId}");
 
-        Message message = ComposeMessage(newUser, query.Authority);
+        Message message = EmbeddedResource.Properties_SignUp_handlebars.ComposePasswordLinkMessage(
+            newUser, MailResources.SignUpSubject, _settings.SignUpTimeoutHours, query.Authority, _settings,
+            expiringQueryString, tenantContext.DisplayName);
         _log.Enqueue(message.Id);
         await channelWriter.WriteAsync(message, cancellation);
 
         _log.CreatedUser(newUser.Email, newUser.Id);
         await activityRecorder.Add<User>(new(newUser.Id, newUser.Id, tenantContext.TenantId), cancellation);
-        return newUser.Id;
+        return true;
     }
-
-    private Message ComposeMessage(User user, string authority) =>
-        EmbeddedResource.Properties_SignUp_handlebars.ComposeMessage(
-            user.Email,
-            MailResources.SignUpSubject,
-            tenantContext.DisplayName,
-            new Dictionary<string, string>
-            {
-                ["name"] = user.Name ?? user.Email,
-                ["resetlink"] = authority
-                                + _settings.ResetPath
-                                + expiringQueryString.Create(
-                                    TimeSpan.FromHours(_settings.SignUpTimeoutHours),
-                                    user.GetPasswordResetParameters()),
-                ["expiryhours"] = _settings.SignUpTimeoutHours.ToString(CultureInfo.InvariantCulture)
-            });
 
     private static User Map(SignUpRequest query) =>
         new(query.Email,
@@ -100,5 +119,8 @@ public sealed partial class SignUpCommand(
 
         [LoggerMessage(142, LogLevel.Information, "Enqueue sign-up message {MessageId}")]
         public partial void Enqueue(Guid messageId);
+
+        [LoggerMessage(143, LogLevel.Information, "Sign-up for existing user, enqueue reset password message {MessageId}")]
+        public partial void EnqueueExisting(Guid messageId);
     }
 }

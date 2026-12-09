@@ -2,27 +2,40 @@ using System.ComponentModel.DataAnnotations;
 using System.Threading.Channels;
 using Klinkby.Booqr.Core;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Klinkby.Booqr.Application.Tests.Commands;
 
 public class SignUpCommandTests
 {
-    private readonly static TimeProvider TimeProvider = TestHelpers.TimeProvider;
     private readonly static Mock<IActivityRecorder> ActivityRecorder = new();
     private const int TenantId = 7;
 
     private readonly Mock<IUserRepository> _users = new();
     private readonly Channel<Message> _channel = Channel.CreateBounded<Message>(100);
+    private readonly FakeTimeProvider _time = TestHelpers.TimeProvider;
 
     private SignUpCommand CreateSut() =>
         new(
             _users.Object,
-            CreateExpiringQueryString(TimeProvider),
+            CreateExpiringQueryString(_time),
             _channel.Writer,
             ActivityRecorder.Object,
             Options.Create(new PasswordSettings { HmacKey = "" }),
             TestHelpers.CreateTenantContext(TenantId),
+            _time,
             NullLogger<SignUpCommand>.Instance);
+
+    private static readonly TimeSpan MaxResponseDelay =
+        SignUpCommand.MinResponseTime + TimeSpan.FromMilliseconds(SignUpCommand.MaxJitterMilliseconds);
+
+    // Execute waits out the minimum response time plus jitter on the fake clock, so advance it past that.
+    private async Task<Result<bool>> ExecuteAndAdvance(SignUpCommand sut, SignUpRequest request)
+    {
+        Task<Result<bool>> task = sut.Execute(request);
+        _time.Advance(MaxResponseDelay);
+        return await task;
+    }
 
     [Fact]
     public async Task GIVEN_NullRequest_WHEN_Execute_THEN_ThrowsArgumentNullException()
@@ -58,10 +71,10 @@ public class SignUpCommandTests
         SignUpCommand sut = CreateSut();
 
         // Act
-        var result = await sut.Execute(request);
+        var result = await ExecuteAndAdvance(sut, request);
 
         // Assert
-        Assert.Equal(newUserId, result);
+        Assert.IsType<Success<bool>>(result.Value);
         Assert.NotNull(capturedUser);
         Assert.Equal(expectedEmail, capturedUser!.Email);
         Assert.Equal(UserRole.Customer, capturedUser.Role);
@@ -82,10 +95,56 @@ public class SignUpCommandTests
             Times.Once);
     }
 
-    [Fact]
-    public async Task GIVEN_DuplicateEmail_WHEN_Execute_THEN_NoSignUpMessageIsSent()
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_ExistingEmail_WHEN_Execute_THEN_ResetMailEnqueuedAndSucceeds(User existing)
     {
-        // Arrange: the unique (tenant_id, email) index makes the repository fail the second insert
+        // Arrange
+        ActivityRecorder.Invocations.Clear();
+        _users.Setup(x => x.GetByEmail(existing.Email, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(existing);
+        SignUpCommand sut = CreateSut();
+
+        // Act
+        var result = await ExecuteAndAdvance(sut, new SignUpRequest(existing.Email, "Jane Doe", 12345678, "https://localhost"));
+
+        // Assert
+        Assert.IsType<Success<bool>>(result.Value);
+        _users.Verify(x => x.Add(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
+        ActivityRecorder.Verify(
+            x => x.Add(It.IsAny<ActivityQuery<User>>(), It.IsAny<CancellationToken>()), Times.Never);
+
+        Assert.True(_channel.Reader.TryRead(out Message? message));
+        Assert.Equal(existing.Email, message.To);
+        Assert.Equal(MailResources.ResetPasswordSubject, message.Subject);
+        Assert.False(_channel.Reader.TryRead(out _));
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_ExistingEmail_WHEN_Execute_THEN_AnswersNoSoonerThanMinResponseTime(User existing)
+    {
+        // Arrange
+        _users.Setup(x => x.GetByEmail(existing.Email, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(existing);
+        SignUpCommand sut = CreateSut();
+
+        // Act
+        Task<Result<bool>> task = sut.Execute(new SignUpRequest(existing.Email, "Jane Doe", 12345678, "https://localhost"));
+        _time.Advance(SignUpCommand.MinResponseTime - TimeSpan.FromMilliseconds(1));
+        bool completedEarly = task.IsCompleted;
+        _time.Advance(MaxResponseDelay - SignUpCommand.MinResponseTime + TimeSpan.FromMilliseconds(1));
+        await task;
+
+        // Assert
+        Assert.False(completedEarly);
+        Assert.True(task.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public async Task GIVEN_ConcurrentDuplicateInsert_WHEN_Execute_THEN_NoSignUpMessageIsSent()
+    {
+        // Arrange: the unique (tenant_id, email) index makes the repository fail the racing insert
         _users.Setup(x => x.Add(It.IsAny<User>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("duplicate email"));
         SignUpCommand sut = CreateSut();

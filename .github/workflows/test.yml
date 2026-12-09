@@ -4,8 +4,11 @@ permissions:
   contents: read
 
 on:
-  push:
-    branches: [ "main" ]
+  # Pushes to main run these tests through docker-publish.yml, which gates the image on them.
+  workflow_call:
+    secrets:
+      CODECOV_TOKEN:
+        required: false
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
