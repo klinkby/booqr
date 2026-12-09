@@ -2,27 +2,40 @@ using System.ComponentModel.DataAnnotations;
 using System.Threading.Channels;
 using Klinkby.Booqr.Core;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Klinkby.Booqr.Application.Tests.Commands;
 
 public class SignUpCommandTests
 {
-    private readonly static TimeProvider TimeProvider = TestHelpers.TimeProvider;
     private readonly static Mock<IActivityRecorder> ActivityRecorder = new();
     private const int TenantId = 7;
 
     private readonly Mock<IUserRepository> _users = new();
     private readonly Channel<Message> _channel = Channel.CreateBounded<Message>(100);
+    private readonly FakeTimeProvider _time = TestHelpers.TimeProvider;
 
     private SignUpCommand CreateSut() =>
         new(
             _users.Object,
-            CreateExpiringQueryString(TimeProvider),
+            CreateExpiringQueryString(_time),
             _channel.Writer,
             ActivityRecorder.Object,
             Options.Create(new PasswordSettings { HmacKey = "" }),
             TestHelpers.CreateTenantContext(TenantId),
+            _time,
             NullLogger<SignUpCommand>.Instance);
+
+    private static readonly TimeSpan MaxResponseDelay =
+        SignUpCommand.MinResponseTime + TimeSpan.FromMilliseconds(SignUpCommand.MaxJitterMilliseconds);
+
+    // Execute waits out the minimum response time plus jitter on the fake clock, so advance it past that.
+    private async Task<Result<int>> ExecuteAndAdvance(SignUpCommand sut, SignUpRequest request)
+    {
+        Task<Result<int>> task = sut.Execute(request);
+        _time.Advance(MaxResponseDelay);
+        return await task;
+    }
 
     [Fact]
     public async Task GIVEN_NullRequest_WHEN_Execute_THEN_ThrowsArgumentNullException()
@@ -58,7 +71,7 @@ public class SignUpCommandTests
         SignUpCommand sut = CreateSut();
 
         // Act
-        var result = await sut.Execute(request);
+        var result = await ExecuteAndAdvance(sut, request);
 
         // Assert
         Assert.Equal(newUserId, result);
@@ -93,7 +106,7 @@ public class SignUpCommandTests
         SignUpCommand sut = CreateSut();
 
         // Act
-        var result = await sut.Execute(new SignUpRequest(existing.Email, "Jane Doe", 12345678, "https://localhost"));
+        var result = await ExecuteAndAdvance(sut, new SignUpRequest(existing.Email, "Jane Doe", 12345678, "https://localhost"));
 
         // Assert
         Success<int> success = Assert.IsType<Success<int>>(result.Value);
@@ -106,6 +119,27 @@ public class SignUpCommandTests
         Assert.Equal(existing.Email, message.To);
         Assert.Equal(MailResources.ResetPasswordSubject, message.Subject);
         Assert.False(_channel.Reader.TryRead(out _));
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_ExistingEmail_WHEN_Execute_THEN_AnswersNoSoonerThanMinResponseTime(User existing)
+    {
+        // Arrange
+        _users.Setup(x => x.GetByEmail(existing.Email, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(existing);
+        SignUpCommand sut = CreateSut();
+
+        // Act
+        Task<Result<int>> task = sut.Execute(new SignUpRequest(existing.Email, "Jane Doe", 12345678, "https://localhost"));
+        _time.Advance(SignUpCommand.MinResponseTime - TimeSpan.FromMilliseconds(1));
+        bool completedEarly = task.IsCompleted;
+        _time.Advance(MaxResponseDelay - SignUpCommand.MinResponseTime + TimeSpan.FromMilliseconds(1));
+        await task;
+
+        // Assert
+        Assert.False(completedEarly);
+        Assert.True(task.IsCompletedSuccessfully);
     }
 
     [Fact]

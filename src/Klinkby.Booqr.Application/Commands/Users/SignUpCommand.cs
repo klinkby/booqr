@@ -39,9 +39,15 @@ public sealed partial class SignUpCommand(
     IActivityRecorder activityRecorder,
     IOptions<PasswordSettings> passwordSettings,
     ITenantContext tenantContext,
+    TimeProvider timeProvider,
     ILogger<SignUpCommand> logger
 ) : ICommand<SignUpRequest, Task<Result<int>>>
 {
+    // Every outcome answers no sooner than this plus a random jitter, so the response time doesn't
+    // reveal whether the email already exists (the new-user path does extra database round trips).
+    internal static readonly TimeSpan MinResponseTime = TimeSpan.FromMilliseconds(100);
+    internal const int MaxJitterMilliseconds = 50;
+
     private readonly LoggerMessages _log = new(logger);
     private readonly PasswordSettings _settings = passwordSettings.Value;
 
@@ -49,6 +55,20 @@ public sealed partial class SignUpCommand(
     {
         ArgumentNullException.ThrowIfNull(query);
 
+        long started = timeProvider.GetTimestamp();
+        Result<int> result = await SignUp(query, cancellation);
+        TimeSpan jitter = TimeSpan.FromMilliseconds(RandomNumberGenerator.GetInt32(MaxJitterMilliseconds + 1));
+        TimeSpan remaining = MinResponseTime + jitter - timeProvider.GetElapsedTime(started);
+        if (remaining > TimeSpan.Zero)
+        {
+            await Task.Delay(remaining, timeProvider, cancellation);
+        }
+
+        return result;
+    }
+
+    private async Task<Result<int>> SignUp(SignUpRequest query, CancellationToken cancellation)
+    {
         User? existing = await userRepository.GetByEmail(query.Email, cancellation);
         if (existing is not null)
         {
