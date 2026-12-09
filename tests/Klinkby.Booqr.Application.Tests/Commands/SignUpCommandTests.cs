@@ -30,9 +30,9 @@ public class SignUpCommandTests
         SignUpCommand.MinResponseTime + TimeSpan.FromMilliseconds(SignUpCommand.MaxJitterMilliseconds);
 
     // Execute waits out the minimum response time plus jitter on the fake clock, so advance it past that.
-    private async Task<Result<int>> ExecuteAndAdvance(SignUpCommand sut, SignUpRequest request)
+    private async Task<Result<bool>> ExecuteAndAdvance(SignUpCommand sut, SignUpRequest request)
     {
-        Task<Result<int>> task = sut.Execute(request);
+        Task<Result<bool>> task = sut.Execute(request);
         _time.Advance(MaxResponseDelay);
         return await task;
     }
@@ -74,7 +74,7 @@ public class SignUpCommandTests
         var result = await ExecuteAndAdvance(sut, request);
 
         // Assert
-        Assert.Equal(newUserId, result);
+        Assert.IsType<Success<bool>>(result.Value);
         Assert.NotNull(capturedUser);
         Assert.Equal(expectedEmail, capturedUser!.Email);
         Assert.Equal(UserRole.Customer, capturedUser.Role);
@@ -97,7 +97,7 @@ public class SignUpCommandTests
 
     [Theory]
     [ApplicationAutoData]
-    public async Task GIVEN_ExistingEmail_WHEN_Execute_THEN_ResetMailEnqueuedAndDecoyIdReturned(User existing)
+    public async Task GIVEN_ExistingEmail_WHEN_Execute_THEN_ResetMailEnqueuedAndSucceeds(User existing)
     {
         // Arrange
         ActivityRecorder.Invocations.Clear();
@@ -109,8 +109,7 @@ public class SignUpCommandTests
         var result = await ExecuteAndAdvance(sut, new SignUpRequest(existing.Email, "Jane Doe", 12345678, "https://localhost"));
 
         // Assert
-        Success<int> success = Assert.IsType<Success<int>>(result.Value);
-        Assert.InRange(success.Value, 1, int.MaxValue - 1);
+        Assert.IsType<Success<bool>>(result.Value);
         _users.Verify(x => x.Add(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
         ActivityRecorder.Verify(
             x => x.Add(It.IsAny<ActivityQuery<User>>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -131,7 +130,7 @@ public class SignUpCommandTests
         SignUpCommand sut = CreateSut();
 
         // Act
-        Task<Result<int>> task = sut.Execute(new SignUpRequest(existing.Email, "Jane Doe", 12345678, "https://localhost"));
+        Task<Result<bool>> task = sut.Execute(new SignUpRequest(existing.Email, "Jane Doe", 12345678, "https://localhost"));
         _time.Advance(SignUpCommand.MinResponseTime - TimeSpan.FromMilliseconds(1));
         bool completedEarly = task.IsCompleted;
         _time.Advance(MaxResponseDelay - SignUpCommand.MinResponseTime + TimeSpan.FromMilliseconds(1));

@@ -550,7 +550,7 @@ internal static class Routing
                     HttpContext context,
                     CancellationToken cancellation) => command
                     .Execute(request with { Authority = context.GetContextAuthority() }, cancellation)
-                    .ToCreated(resourceName))
+                    .ToNoContent())
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .WithName("addUser")

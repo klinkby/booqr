@@ -41,7 +41,7 @@ public sealed partial class SignUpCommand(
     ITenantContext tenantContext,
     TimeProvider timeProvider,
     ILogger<SignUpCommand> logger
-) : ICommand<SignUpRequest, Task<Result<int>>>
+) : ICommand<SignUpRequest, Task<Result<bool>>>
 {
     // Every outcome answers no sooner than this plus a random jitter, so the response time doesn't
     // reveal whether the email already exists (the new-user path does extra database round trips).
@@ -51,12 +51,12 @@ public sealed partial class SignUpCommand(
     private readonly LoggerMessages _log = new(logger);
     private readonly PasswordSettings _settings = passwordSettings.Value;
 
-    public async Task<Result<int>> Execute(SignUpRequest query, CancellationToken cancellation = default)
+    public async Task<Result<bool>> Execute(SignUpRequest query, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
         long started = timeProvider.GetTimestamp();
-        Result<int> result = await SignUp(query, cancellation);
+        Result<bool> result = await SignUp(query, cancellation);
         TimeSpan jitter = TimeSpan.FromMilliseconds(RandomNumberGenerator.GetInt32(MaxJitterMilliseconds + 1));
         TimeSpan remaining = MinResponseTime + jitter - timeProvider.GetElapsedTime(started);
         if (remaining > TimeSpan.Zero)
@@ -67,19 +67,19 @@ public sealed partial class SignUpCommand(
         return result;
     }
 
-    private async Task<Result<int>> SignUp(SignUpRequest query, CancellationToken cancellation)
+    private async Task<Result<bool>> SignUp(SignUpRequest query, CancellationToken cancellation)
     {
         User? existing = await userRepository.GetByEmail(query.Email, cancellation);
         if (existing is not null)
         {
-            // Anti user-enumeration: answer exactly like a fresh sign-up. Mail the existing user a
-            // password reset instead, and return a decoy id so the real one never leaks.
+            // Anti user-enumeration: answer exactly like a fresh sign-up (no id either way), and mail
+            // the existing user a password reset instead.
             // (A concurrent duplicate insert still surfaces as a 409 from the unique index.)
             Message reset = existing.ComposePasswordResetMessage(query.Authority, _settings, expiringQueryString,
                 tenantContext.DisplayName);
             _log.EnqueueExisting(reset.Id);
             await channelWriter.WriteAsync(reset, cancellation);
-            return RandomNumberGenerator.GetInt32(1, int.MaxValue);
+            return true;
         }
 
         _log.CreateUser(query.Email);
@@ -98,7 +98,7 @@ public sealed partial class SignUpCommand(
 
         _log.CreatedUser(newUser.Email, newUser.Id);
         await activityRecorder.Add<User>(new(newUser.Id, newUser.Id, tenantContext.TenantId), cancellation);
-        return newUser.Id;
+        return true;
     }
 
     private static User Map(SignUpRequest query) =>
