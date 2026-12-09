@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text.Json.Serialization;
 using System.Threading.Channels;
 using Klinkby.Booqr.Application.Util;
@@ -49,6 +50,18 @@ public sealed partial class SignUpCommand(
     {
         ArgumentNullException.ThrowIfNull(query);
 
+        User? existing = await userRepository.GetByEmail(query.Email, cancellation);
+        if (existing is not null)
+        {
+            // Anti user-enumeration: answer exactly like a fresh sign-up. Mail the existing user a
+            // password reset instead, and return a decoy id so the real one never leaks.
+            // (A concurrent duplicate insert still surfaces as a 409 from the unique index.)
+            Message reset = ComposeResetMessage(existing, query.Authority);
+            _log.EnqueueExisting(reset.Id);
+            await channelWriter.WriteAsync(reset, cancellation);
+            return RandomNumberGenerator.GetInt32(1, int.MaxValue);
+        }
+
         _log.CreateUser(query.Email);
 
         User newUser = Map(query);
@@ -67,9 +80,18 @@ public sealed partial class SignUpCommand(
     }
 
     private Message ComposeMessage(User user, string authority) =>
-        EmbeddedResource.Properties_SignUp_handlebars.ComposeMessage(
+        ComposeMessage(EmbeddedResource.Properties_SignUp_handlebars, MailResources.SignUpSubject,
+            _settings.SignUpTimeoutHours, user, authority);
+
+    private Message ComposeResetMessage(User user, string authority) =>
+        ComposeMessage(EmbeddedResource.Properties_PasswordReset_handlebars, MailResources.ResetPasswordSubject,
+            _settings.ResetTimeoutHours, user, authority);
+
+    private Message ComposeMessage(EmbeddedResource template, string subject, int timeoutHours, User user,
+        string authority) =>
+        template.ComposeMessage(
             user.Email,
-            MailResources.SignUpSubject,
+            subject,
             tenantContext.DisplayName,
             new Dictionary<string, string>
             {
@@ -77,9 +99,9 @@ public sealed partial class SignUpCommand(
                 ["resetlink"] = authority
                                 + _settings.ResetPath
                                 + expiringQueryString.Create(
-                                    TimeSpan.FromHours(_settings.SignUpTimeoutHours),
+                                    TimeSpan.FromHours(timeoutHours),
                                     user.GetPasswordResetParameters()),
-                ["expiryhours"] = _settings.SignUpTimeoutHours.ToString(CultureInfo.InvariantCulture)
+                ["expiryhours"] = timeoutHours.ToString(CultureInfo.InvariantCulture)
             });
 
     private static User Map(SignUpRequest query) =>
@@ -100,5 +122,8 @@ public sealed partial class SignUpCommand(
 
         [LoggerMessage(142, LogLevel.Information, "Enqueue sign-up message {MessageId}")]
         public partial void Enqueue(Guid messageId);
+
+        [LoggerMessage(143, LogLevel.Information, "Sign-up for existing user, enqueue reset password message {MessageId}")]
+        public partial void EnqueueExisting(Guid messageId);
     }
 }

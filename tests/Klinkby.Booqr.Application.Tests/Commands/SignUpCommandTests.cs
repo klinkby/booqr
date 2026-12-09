@@ -82,10 +82,37 @@ public class SignUpCommandTests
             Times.Once);
     }
 
-    [Fact]
-    public async Task GIVEN_DuplicateEmail_WHEN_Execute_THEN_NoSignUpMessageIsSent()
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_ExistingEmail_WHEN_Execute_THEN_ResetMailEnqueuedAndDecoyIdReturned(User existing)
     {
-        // Arrange: the unique (tenant_id, email) index makes the repository fail the second insert
+        // Arrange
+        ActivityRecorder.Invocations.Clear();
+        _users.Setup(x => x.GetByEmail(existing.Email, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(existing);
+        SignUpCommand sut = CreateSut();
+
+        // Act
+        var result = await sut.Execute(new SignUpRequest(existing.Email, "Jane Doe", 12345678, "https://localhost"));
+
+        // Assert
+        Success<int> success = Assert.IsType<Success<int>>(result.Value);
+        Assert.NotEqual(existing.Id, success.Value);
+        Assert.InRange(success.Value, 1, int.MaxValue - 1);
+        _users.Verify(x => x.Add(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
+        ActivityRecorder.Verify(
+            x => x.Add(It.IsAny<ActivityQuery<User>>(), It.IsAny<CancellationToken>()), Times.Never);
+
+        Assert.True(_channel.Reader.TryRead(out Message? message));
+        Assert.Equal(existing.Email, message.To);
+        Assert.Equal(MailResources.ResetPasswordSubject, message.Subject);
+        Assert.False(_channel.Reader.TryRead(out _));
+    }
+
+    [Fact]
+    public async Task GIVEN_ConcurrentDuplicateInsert_WHEN_Execute_THEN_NoSignUpMessageIsSent()
+    {
+        // Arrange: the unique (tenant_id, email) index makes the repository fail the racing insert
         _users.Setup(x => x.Add(It.IsAny<User>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("duplicate email"));
         SignUpCommand sut = CreateSut();
