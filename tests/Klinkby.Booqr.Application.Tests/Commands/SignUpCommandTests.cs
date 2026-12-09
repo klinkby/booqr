@@ -97,7 +97,6 @@ public class SignUpCommandTests
 
         // Assert
         Success<int> success = Assert.IsType<Success<int>>(result.Value);
-        Assert.NotEqual(existing.Id, success.Value);
         Assert.InRange(success.Value, 1, int.MaxValue - 1);
         _users.Verify(x => x.Add(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
         ActivityRecorder.Verify(

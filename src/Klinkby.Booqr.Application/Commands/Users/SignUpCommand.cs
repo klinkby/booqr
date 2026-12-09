@@ -1,5 +1,4 @@
 ﻿using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json.Serialization;
 using System.Threading.Channels;
@@ -56,7 +55,8 @@ public sealed partial class SignUpCommand(
             // Anti user-enumeration: answer exactly like a fresh sign-up. Mail the existing user a
             // password reset instead, and return a decoy id so the real one never leaks.
             // (A concurrent duplicate insert still surfaces as a 409 from the unique index.)
-            Message reset = ComposeResetMessage(existing, query.Authority);
+            Message reset = existing.ComposePasswordResetMessage(query.Authority, _settings, expiringQueryString,
+                tenantContext.DisplayName);
             _log.EnqueueExisting(reset.Id);
             await channelWriter.WriteAsync(reset, cancellation);
             return RandomNumberGenerator.GetInt32(1, int.MaxValue);
@@ -70,7 +70,9 @@ public sealed partial class SignUpCommand(
         newUser = await userRepository.GetById(userId, cancellation)
                   ?? throw new InvalidOperationException($"Failed to retrieve newly created user with ID {userId}");
 
-        Message message = ComposeMessage(newUser, query.Authority);
+        Message message = EmbeddedResource.Properties_SignUp_handlebars.ComposePasswordLinkMessage(
+            newUser, MailResources.SignUpSubject, _settings.SignUpTimeoutHours, query.Authority, _settings,
+            expiringQueryString, tenantContext.DisplayName);
         _log.Enqueue(message.Id);
         await channelWriter.WriteAsync(message, cancellation);
 
@@ -78,31 +80,6 @@ public sealed partial class SignUpCommand(
         await activityRecorder.Add<User>(new(newUser.Id, newUser.Id, tenantContext.TenantId), cancellation);
         return newUser.Id;
     }
-
-    private Message ComposeMessage(User user, string authority) =>
-        ComposeMessage(EmbeddedResource.Properties_SignUp_handlebars, MailResources.SignUpSubject,
-            _settings.SignUpTimeoutHours, user, authority);
-
-    private Message ComposeResetMessage(User user, string authority) =>
-        ComposeMessage(EmbeddedResource.Properties_PasswordReset_handlebars, MailResources.ResetPasswordSubject,
-            _settings.ResetTimeoutHours, user, authority);
-
-    private Message ComposeMessage(EmbeddedResource template, string subject, int timeoutHours, User user,
-        string authority) =>
-        template.ComposeMessage(
-            user.Email,
-            subject,
-            tenantContext.DisplayName,
-            new Dictionary<string, string>
-            {
-                ["name"] = user.Name ?? user.Email,
-                ["resetlink"] = authority
-                                + _settings.ResetPath
-                                + expiringQueryString.Create(
-                                    TimeSpan.FromHours(timeoutHours),
-                                    user.GetPasswordResetParameters()),
-                ["expiryhours"] = timeoutHours.ToString(CultureInfo.InvariantCulture)
-            });
 
     private static User Map(SignUpRequest query) =>
         new(query.Email,
