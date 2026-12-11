@@ -17,8 +17,9 @@ namespace Klinkby.Booqr.Infrastructure.Tests.Services;
     Justification = "Test-only role name is derived from a Postgres sequence value (an integer), never user input.")]
 public sealed class TenantProvisionerTests(ServiceProviderFixture fixture)
 {
-    private TenantProvisioner CreateProvisioner(NpgsqlDataSource migratorDataSource) =>
-        new(migratorDataSource, fixture.BaseConnectionString, ServiceProviderFixture.MasterSecret);
+    private static TenantProvisioner CreateProvisioner(NpgsqlDataSource migratorDataSource) => new(migratorDataSource);
+
+    private TenantLogin Login => new(fixture.BaseConnectionString, ServiceProviderFixture.MasterSecret);
 
     private static string NewSlug(string prefix)
     {
@@ -36,7 +37,7 @@ public sealed class TenantProvisionerTests(ServiceProviderFixture fixture)
         await using NpgsqlDataSource migratorDataSource = fixture.CreateMigratorDataSource();
         TenantProvisioner sut = CreateProvisioner(migratorDataSource);
 
-        ProvisionResult result = await sut.Provision(slug, slug, seedEmail, TestContext.Current.CancellationToken);
+        ProvisionResult result = await sut.Provision(slug, slug, seedEmail, Login, TestContext.Current.CancellationToken);
 
         try
         {
@@ -76,6 +77,38 @@ public sealed class TenantProvisionerTests(ServiceProviderFixture fixture)
     }
 
     [Fact]
+    public async Task GIVEN_UntrimmedMixedCaseEmail_WHEN_Provisioning_THEN_ResultEmailIsNormalized()
+    {
+        var slug = NewSlug("norm");
+
+        await using NpgsqlDataSource migratorDataSource = fixture.CreateMigratorDataSource();
+        TenantProvisioner sut = CreateProvisioner(migratorDataSource);
+
+        ProvisionResult result = await sut.Provision(
+            slug, slug, $"  Admin@X-{slug}.booqr.dk ", Login, TestContext.Current.CancellationToken);
+        try
+        {
+            Assert.Equal($"admin@x-{slug}.booqr.dk", result.SeedAdminEmail);
+        }
+        finally
+        {
+            await sut.Deprovision(result.TenantId, CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task GIVEN_InvalidEmail_WHEN_Provisioning_THEN_ThrowsArgumentException()
+    {
+        var slug = NewSlug("bad");
+
+        await using NpgsqlDataSource migratorDataSource = fixture.CreateMigratorDataSource();
+        TenantProvisioner sut = CreateProvisioner(migratorDataSource);
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => sut.Provision(slug, slug, "not-an-email", Login, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task GIVEN_RoleAlreadyExists_WHEN_Provisioning_THEN_RefusesAndDoesNotAdoptOrphan()
     {
         var orphanSlug = NewSlug("orph");
@@ -89,7 +122,7 @@ public sealed class TenantProvisionerTests(ServiceProviderFixture fixture)
         // test, so the next id is result.TenantId + 1. The orphan role is created as booqr_migrator
         // (which has CREATEROLE), avoiding any need to read the identity sequence directly.
         ProvisionResult seed = await sut.Provision(
-            NewSlug("orph-seed"), null, $"seed@{orphanSlug}.booqr.dk", TestContext.Current.CancellationToken);
+            NewSlug("orph-seed"), null, $"seed@{orphanSlug}.booqr.dk", Login, TestContext.Current.CancellationToken);
         var nextId = seed.TenantId + 1;
         await using (NpgsqlConnection conn = await fixture.OpenMigratorConnection(TestContext.Current.CancellationToken))
         {
@@ -101,7 +134,7 @@ public sealed class TenantProvisionerTests(ServiceProviderFixture fixture)
         try
         {
             InvalidOperationException exception = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => sut.Provision(orphanSlug, orphanSlug, $"a@{orphanSlug}.booqr.dk", TestContext.Current.CancellationToken));
+                () => sut.Provision(orphanSlug, orphanSlug, $"a@{orphanSlug}.booqr.dk", Login, TestContext.Current.CancellationToken));
             Assert.Contains("already exists", exception.Message, StringComparison.OrdinalIgnoreCase);
 
             // The tenants row inserted before the role check must have been rolled back — the slug
@@ -139,11 +172,12 @@ public sealed class TenantProvisionerTests(ServiceProviderFixture fixture)
             Timeout = 1,
             CommandTimeout = 1
         };
-        TenantProvisioner sut = new(migratorDataSource, unreachable.ConnectionString, ServiceProviderFixture.MasterSecret);
+        TenantProvisioner sut = CreateProvisioner(migratorDataSource);
+        TenantLogin unreachableLogin = new(unreachable.ConnectionString, ServiceProviderFixture.MasterSecret);
 
         // Act: provisioning must surface the seed failure, not swallow it.
         await Assert.ThrowsAnyAsync<NpgsqlException>(
-            () => sut.Provision(slug, slug, $"a@{slug}.booqr.dk", TestContext.Current.CancellationToken));
+            () => sut.Provision(slug, slug, $"a@{slug}.booqr.dk", unreachableLogin, TestContext.Current.CancellationToken));
 
         // Assert: the compensating Deprovision ran, so no active tenant row and no orphaned role are
         // left behind — a subsequent Provision for the same slug would not hit the pg_roles refusal.
@@ -175,11 +209,11 @@ public sealed class TenantProvisionerTests(ServiceProviderFixture fixture)
         await using NpgsqlDataSource migratorDataSource = fixture.CreateMigratorDataSource();
         TenantProvisioner sut = CreateProvisioner(migratorDataSource);
 
-        ProvisionResult first = await sut.Provision(slug, slug, $"a@{slug}.booqr.dk", TestContext.Current.CancellationToken);
+        ProvisionResult first = await sut.Provision(slug, slug, $"a@{slug}.booqr.dk", Login, TestContext.Current.CancellationToken);
         DeprovisionOutcome deprovisionOutcome = await sut.Deprovision(first.TenantId, TestContext.Current.CancellationToken);
         Assert.Equal(DeprovisionOutcome.Deprovisioned, deprovisionOutcome);
 
-        ProvisionResult second = await sut.Provision(slug, slug, $"c@{slug}.booqr.dk", TestContext.Current.CancellationToken);
+        ProvisionResult second = await sut.Provision(slug, slug, $"c@{slug}.booqr.dk", Login, TestContext.Current.CancellationToken);
         try
         {
             Assert.NotEqual(first.TenantId, second.TenantId);
@@ -199,7 +233,7 @@ public sealed class TenantProvisionerTests(ServiceProviderFixture fixture)
         await using NpgsqlDataSource migratorDataSource = fixture.CreateMigratorDataSource();
         TenantProvisioner sut = CreateProvisioner(migratorDataSource);
 
-        ProvisionResult result = await sut.Provision(slug, slug, $"a@{slug}.booqr.dk", TestContext.Current.CancellationToken);
+        ProvisionResult result = await sut.Provision(slug, slug, $"a@{slug}.booqr.dk", Login, TestContext.Current.CancellationToken);
 
         DeprovisionOutcome outcome = await sut.Deprovision(result.TenantId, TestContext.Current.CancellationToken);
         Assert.Equal(DeprovisionOutcome.Deprovisioned, outcome);
@@ -228,7 +262,7 @@ public sealed class TenantProvisionerTests(ServiceProviderFixture fixture)
         await using NpgsqlDataSource migratorDataSource = fixture.CreateMigratorDataSource();
         TenantProvisioner sut = CreateProvisioner(migratorDataSource);
 
-        ProvisionResult result = await sut.Provision(slug, slug, $"a@{slug}.booqr.dk", ct);
+        ProvisionResult result = await sut.Provision(slug, slug, $"a@{slug}.booqr.dk", Login, ct);
 
         try
         {
@@ -278,7 +312,7 @@ public sealed class TenantProvisionerTests(ServiceProviderFixture fixture)
                 await AddBooking("-2 days", false); // in the future
             }
 
-            IReadOnlyList<TenantStats> stats = await sut.Stats(ct);
+            IReadOnlyList<TenantStats> stats = await TenantStatsQuery.Run(migratorDataSource, Login, ct);
 
             TenantStats row = Assert.Single(stats, s => s.TenantId == result.TenantId);
             Assert.Equal(slug, row.Slug);

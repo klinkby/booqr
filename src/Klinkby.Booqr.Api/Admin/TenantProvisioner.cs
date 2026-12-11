@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Net.Mail;
 using System.Text.RegularExpressions;
 using Klinkby.Booqr.Infrastructure.Services;
 using Npgsql;
@@ -26,17 +27,6 @@ public static partial class SlugValidator
 /// <param name="SeedAdminUserId">The id of the seeded initial Admin user row.</param>
 /// <param name="SeedAdminEmail">The email address of the seeded initial Admin user.</param>
 public sealed record ProvisionResult(int TenantId, string Slug, string DbRole, int SeedAdminUserId, string SeedAdminEmail);
-
-/// <summary>One active tenant's row in <see cref="TenantProvisioner.Stats" />.</summary>
-/// <param name="TenantId">The tenant id.</param>
-/// <param name="Slug">The tenant's public slug.</param>
-/// <param name="Created">When the tenant was registered.</param>
-/// <param name="Admins">Current non-deleted Admin users.</param>
-/// <param name="Employees">Current non-deleted Employee users.</param>
-/// <param name="Customers">Current non-deleted Customer users.</param>
-/// <param name="Bookings">Live bookings with a live slot starting in the past 30 days.</param>
-public sealed record TenantStats(
-    int TenantId, string Slug, DateTimeOffset Created, long Admins, long Employees, long Customers, long Bookings);
 
 /// <summary>Outcome of a <see cref="TenantProvisioner.Deprovision" /> call.</summary>
 public enum DeprovisionOutcome
@@ -72,15 +62,13 @@ public enum DeprovisionOutcome
 /// </remarks>
 [SuppressMessage("Security", "CA2100:Review SQL queries for security vulnerabilities",
     Justification = "Role/identifier segments are integer-derived (t_<id>), never a raw slug or " +
-                    "other user input; the derived password is a base64url HMAC digest generated " +
-                    "here, never attacker input. CREATE/ALTER/DROP ROLE do not accept bind " +
-                    "parameters for identifiers or PASSWORD, so string composition is unavoidable; " +
+                    "other user input; the PASSWORD literal is a SCRAM-SHA-256 verifier (base64 and " +
+                    "'$:' only) generated here, never attacker input, and never the plaintext " +
+                    "password. CREATE/ALTER/DROP ROLE do not accept bind parameters for " +
+                    "identifiers or PASSWORD, so string composition is unavoidable; " +
                     "all genuinely variable data (slug, display name, tenant id) is passed as a " +
                     "bind parameter elsewhere in this class.")]
-public sealed class TenantProvisioner(
-    NpgsqlDataSource migratorDataSource,
-    string baseConnectionString,
-    string masterSecret)
+public sealed class TenantProvisioner(NpgsqlDataSource migratorDataSource)
 {
     /// <summary>
     ///     Provisions a new tenant: registry row, <c>t_&lt;id&gt;</c> role, group grant, search_path,
@@ -89,12 +77,14 @@ public sealed class TenantProvisioner(
     /// </summary>
     /// <param name="slug">The tenant's public subdomain label.</param>
     /// <param name="displayName">The tenant's display name (defaults to <paramref name="slug" /> if null/empty).</param>
-    /// <param name="seedAdminEmail">Email address for the seeded initial Admin user.</param>
+    /// <param name="seedAdminEmail">Email address for the seeded initial Admin user (trimmed and lower-cased).</param>
+    /// <param name="login">Tenant credentials used to seed the admin user as the new tenant role.</param>
     /// <param name="cancellation">Cancellation token.</param>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="slug" /> is not a valid DNS label.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="slug" /> is not a valid DNS label or the email is invalid.</exception>
     /// <exception cref="InvalidOperationException">Thrown when the derived role name already exists.</exception>
     public async Task<ProvisionResult> Provision(
-        string? slug, string? displayName, string seedAdminEmail, CancellationToken cancellation = default)
+        string? slug, string? displayName, string seedAdminEmail, TenantLogin login,
+        CancellationToken cancellation = default)
     {
         if (!SlugValidator.IsValid(slug))
         {
@@ -103,7 +93,15 @@ public sealed class TenantProvisioner(
                 nameof(slug));
         }
 
+        ArgumentNullException.ThrowIfNull(login);
         ArgumentException.ThrowIfNullOrWhiteSpace(seedAdminEmail);
+
+        // Same normalization as Application's EmailJsonConverter.
+        var email = seedAdminEmail.Trim().ToLowerInvariant();
+        if (!MailAddress.TryCreate(email, out MailAddress? address) || address.Address != email)
+        {
+            throw new ArgumentException("Seed admin email is not a valid email address.", nameof(seedAdminEmail));
+        }
 
         await using NpgsqlConnection connection = await migratorDataSource.OpenConnectionAsync(cancellation);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellation);
@@ -149,14 +147,14 @@ public sealed class TenantProvisioner(
             await updateRole.ExecuteNonQueryAsync(cancellation);
         }
 
-        var password = TenantCredentials.DerivePassword(masterSecret, tenantId);
+        var verifier = ScramVerifier.Create(TenantCredentials.DerivePassword(login.MasterSecret, tenantId));
 
         // Role/identifier is integer-derived (t_<id>) — never a raw slug — so double-quoting it here
-        // is safe against identifier injection. The password is a parameter-shaped literal we control
-        // (base64url HMAC output, never user input), still passed as a literal because CREATE ROLE
-        // does not accept bind parameters for PASSWORD.
+        // is safe against identifier injection. PASSWORD takes a pre-hashed SCRAM verifier (stored
+        // as-is by PostgreSQL) so the plaintext never reaches the server log or pg_stat_statements;
+        // CREATE ROLE does not accept bind parameters for PASSWORD.
         await using (NpgsqlCommand createRole = new(
-                         $"""create role "{role}" login password '{EscapeLiteral(password)}' nobypassrls""",
+                         $"""create role "{role}" login password '{verifier}' nobypassrls""",
                          connection, transaction))
         {
             await createRole.ExecuteNonQueryAsync(cancellation);
@@ -186,7 +184,7 @@ public sealed class TenantProvisioner(
         int seedAdminUserId;
         try
         {
-            seedAdminUserId = await SeedAdminUser(tenantId, seedAdminEmail, cancellation);
+            seedAdminUserId = await SeedAdminUser(login, tenantId, email, cancellation);
         }
         catch
         {
@@ -206,7 +204,7 @@ public sealed class TenantProvisioner(
             throw;
         }
 
-        return new ProvisionResult(tenantId, slug!, role, seedAdminUserId, seedAdminEmail);
+        return new ProvisionResult(tenantId, slug!, role, seedAdminUserId, email);
     }
 
     /// <summary>
@@ -259,10 +257,12 @@ public sealed class TenantProvisioner(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(newMasterSecret);
 
+        await using NpgsqlConnection connection = await migratorDataSource.OpenConnectionAsync(cancellation);
+        await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellation);
+
         List<int> tenantIds = [];
-        await using (NpgsqlConnection readConnection = await migratorDataSource.OpenConnectionAsync(cancellation))
         await using (NpgsqlCommand select = new(
-                         "select id from public.tenants where deleted is null order by id", readConnection))
+                         "select id from public.tenants where deleted is null order by id", connection, transaction))
         await using (NpgsqlDataReader reader = await select.ExecuteReaderAsync(cancellation))
         {
             while (await reader.ReadAsync(cancellation))
@@ -271,103 +271,24 @@ public sealed class TenantProvisioner(
             }
         }
 
+        // All-or-nothing: ALTER ROLE is transactional, so a mid-way failure leaves every role on the old secret.
         var rotated = 0;
-        await using NpgsqlConnection writeConnection = await migratorDataSource.OpenConnectionAsync(cancellation);
         foreach (var tenantId in tenantIds)
         {
-            var role = TenantRole(tenantId);
-            var password = TenantCredentials.DerivePassword(newMasterSecret, tenantId);
+            var verifier = ScramVerifier.Create(TenantCredentials.DerivePassword(newMasterSecret, tenantId));
             await using NpgsqlCommand alter = new(
-                $"""alter role "{role}" password '{EscapeLiteral(password)}'""", writeConnection);
+                $"""alter role "{TenantRole(tenantId)}" password '{verifier}'""", connection, transaction);
             await alter.ExecuteNonQueryAsync(cancellation);
             rotated++;
         }
 
+        await transaction.CommitAsync(cancellation);
         return rotated;
     }
 
-    /// <summary>
-    ///     Lists every active tenant with its live user counts per role and the number of live
-    ///     bookings that started in the past 30 days. Tenants are read as <c>booqr_migrator</c>; the
-    ///     counts are read per tenant as the tenant's own role, so RLS scopes every query (the
-    ///     migrator is NOBYPASSRLS and cannot read <c>app.*</c> rows).
-    /// </summary>
-    public async Task<IReadOnlyList<TenantStats>> Stats(CancellationToken cancellation = default)
+    private static async Task<int> SeedAdminUser(TenantLogin login, int tenantId, string email, CancellationToken cancellation)
     {
-        List<(int Id, string Slug, DateTimeOffset Created)> tenants = [];
-        await using (NpgsqlConnection readConnection = await migratorDataSource.OpenConnectionAsync(cancellation))
-        await using (NpgsqlCommand select = new(
-                         "select id, slug, created from public.tenants where deleted is null order by id",
-                         readConnection))
-        await using (NpgsqlDataReader reader = await select.ExecuteReaderAsync(cancellation))
-        {
-            while (await reader.ReadAsync(cancellation))
-            {
-                tenants.Add((reader.GetInt32(0), reader.GetString(1), await reader.GetFieldValueAsync<DateTimeOffset>(2, cancellation)));
-            }
-        }
-
-        List<TenantStats> stats = [];
-        foreach (var (id, slug, created) in tenants)
-        {
-            await using NpgsqlConnection tenantConnection = await OpenTenantConnection(id, cancellation);
-            await using NpgsqlCommand count = new(
-                """
-                select count(*) filter (where role = $1),
-                       count(*) filter (where role = $2),
-                       count(*) filter (where role = $3),
-                       (select count(distinct b.id)
-                        from bookings b
-                        join calendar c on c.bookingid = b.id
-                        where b.deleted is null and c.deleted is null
-                          and c.starttime >= now() - interval '30 days' and c.starttime < now())
-                from users
-                where deleted is null
-                """, tenantConnection);
-            count.Parameters.Add(new NpgsqlParameter<string> { TypedValue = Core.UserRole.Admin });
-            count.Parameters.Add(new NpgsqlParameter<string> { TypedValue = Core.UserRole.Employee });
-            count.Parameters.Add(new NpgsqlParameter<string> { TypedValue = Core.UserRole.Customer });
-
-            await using NpgsqlDataReader counts = await count.ExecuteReaderAsync(cancellation);
-            await counts.ReadAsync(cancellation);
-            stats.Add(new TenantStats(
-                id, slug, created,
-                counts.GetInt64(0), counts.GetInt64(1), counts.GetInt64(2), counts.GetInt64(3)));
-        }
-
-        return stats;
-    }
-
-    /// <summary>
-    ///     Opens a short-lived (unpooled) connection as the <c>t_&lt;id&gt;</c> role, whose
-    ///     <c>search_path</c> is <c>app</c>.
-    /// </summary>
-    private async Task<NpgsqlConnection> OpenTenantConnection(int tenantId, CancellationToken cancellation)
-    {
-        NpgsqlConnectionStringBuilder tenantConnectionStringBuilder = new(baseConnectionString)
-        {
-            Username = TenantRole(tenantId),
-            Password = TenantCredentials.DerivePassword(masterSecret, tenantId),
-            Pooling = false
-        };
-
-        NpgsqlConnection tenantConnection = new(tenantConnectionStringBuilder.ConnectionString);
-        try
-        {
-            await tenantConnection.OpenAsync(cancellation);
-        }
-        catch
-        {
-            await tenantConnection.DisposeAsync();
-            throw;
-        }
-
-        return tenantConnection;
-    }
-
-    private async Task<int> SeedAdminUser(int tenantId, string email, CancellationToken cancellation)
-    {
-        await using NpgsqlConnection tenantConnection = await OpenTenantConnection(tenantId, cancellation);
+        await using NpgsqlConnection tenantConnection = await login.OpenConnection(tenantId, cancellation);
 
         var now = DateTimeOffset.UtcNow;
         await using NpgsqlCommand insert = new(
@@ -386,12 +307,4 @@ public sealed class TenantProvisioner(
 
     /// <summary>PostgreSQL role name for a tenant id — integer-derived, never a raw slug.</summary>
     internal static string TenantRole(int tenantId) => $"t_{tenantId}";
-
-    /// <summary>
-    ///     Escapes a single-quoted SQL string literal. Used only for the derived password (a
-    ///     base64url HMAC digest we generate — alphabet is <c>[A-Za-z0-9_-]</c>, so this is
-    ///     belt-and-braces, not defense against attacker input) because <c>CREATE ROLE … PASSWORD</c>
-    ///     does not accept bind parameters.
-    /// </summary>
-    private static string EscapeLiteral(string value) => value.Replace("'", "''", StringComparison.Ordinal);
 }
