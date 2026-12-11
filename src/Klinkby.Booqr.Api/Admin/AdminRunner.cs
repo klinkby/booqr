@@ -1,3 +1,4 @@
+using System.Globalization;
 using Klinkby.Booqr.Infrastructure.Services;
 using Npgsql;
 
@@ -7,7 +8,7 @@ namespace Klinkby.Booqr.Api.Admin;
 ///     Dispatch for admin mode (docs/1-design.md "2b. Admin CLI (admin mode)"), selected by a
 ///     leading <c>admin</c> argument (the API's <c>Program.cs</c>): <c>admin --migrate</c>,
 ///     <c>admin --provision &lt;slug&gt;</c>, <c>admin --deprovision &lt;id&gt;</c>,
-///     <c>admin --rotate</c>.
+///     <c>admin --rotate</c>, <c>admin --stats</c>.
 /// </summary>
 /// <remarks>
 ///     Part of the <c>admin</c> run-mode of the API image (this project's <c>Admin/</c> folder),
@@ -41,7 +42,7 @@ public static class AdminRunner
         if (args.Length == 0)
         {
             await Console.Error.WriteLineAsync(
-                "Usage: admin --migrate | --provision <slug> [seedAdminEmail] | --deprovision <id> | --rotate");
+                "Usage: admin --migrate | --provision <slug> [seedAdminEmail] | --deprovision <id> | --rotate | --stats");
             return UsageErrorExitCode;
         }
 
@@ -51,6 +52,7 @@ public static class AdminRunner
             "--provision" => await Provision(args.ElementAtOrDefault(1), args.ElementAtOrDefault(2)),
             "--deprovision" => await Deprovision(args.ElementAtOrDefault(1)),
             "--rotate" => await Rotate(),
+            "--stats" => await Stats(),
             _ => await UnknownCommand(args[0])
         };
     }
@@ -190,6 +192,41 @@ public static class AdminRunner
         catch (PostgresException ex)
         {
             await Console.Error.WriteLineAsync($"Rotation failed: {ex.Message}");
+            return FailureExitCode;
+        }
+    }
+
+    /// <summary>Prints per-tenant user counts by role and recent live bookings for every active tenant.</summary>
+    private static async Task<int> Stats()
+    {
+        try
+        {
+            await using NpgsqlDataSource migratorDataSource =
+                NpgsqlDataSource.Create(AdminConfig.MigratorConnectionString());
+            TenantProvisioner provisioner = new(
+                migratorDataSource, AdminConfig.BaseConnectionString(), AdminConfig.MasterSecret());
+
+            var stats = await provisioner.Stats();
+            if (stats.Count == 0)
+            {
+                await Console.Out.WriteLineAsync("No active tenants.");
+                return 0;
+            }
+
+            var slugWidth = Math.Max(4, stats.Max(s => s.Slug.Length));
+            await Console.Out.WriteLineAsync(string.Create(CultureInfo.InvariantCulture,
+                $"{"Id",5}  {"Slug".PadRight(slugWidth)}  {"Created",-10}  {"Admins",6}  {"Employees",9}  {"Customers",9}  {"Bookings",8}"));
+            foreach (TenantStats s in stats)
+            {
+                await Console.Out.WriteLineAsync(string.Create(CultureInfo.InvariantCulture,
+                    $"{s.TenantId,5}  {s.Slug.PadRight(slugWidth)}  {s.Created.UtcDateTime:yyyy-MM-dd}  {s.Admins,6}  {s.Employees,9}  {s.Customers,9}  {s.Bookings,8}"));
+            }
+
+            return 0;
+        }
+        catch (Exception ex) when (ex is PostgresException or InvalidOperationException)
+        {
+            await Console.Error.WriteLineAsync($"Stats failed: {ex.Message}");
             return FailureExitCode;
         }
     }

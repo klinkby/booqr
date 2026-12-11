@@ -1,3 +1,4 @@
+using System.Globalization;
 using Klinkby.Booqr.Api.Admin;
 using Npgsql;
 
@@ -216,5 +217,81 @@ public sealed class TenantProvisionerTests(ServiceProviderFixture fixture)
         DeprovisionOutcome repeatedOutcome =
             await sut.Deprovision(result.TenantId, TestContext.Current.CancellationToken);
         Assert.Equal(DeprovisionOutcome.NotFound, repeatedOutcome);
+    }
+
+    [Fact]
+    public async Task GIVEN_TenantWithUsersAndBookings_WHEN_Stats_THEN_CountsLiveRowsInWindow()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var slug = NewSlug("stat");
+
+        await using NpgsqlDataSource migratorDataSource = fixture.CreateMigratorDataSource();
+        TenantProvisioner sut = CreateProvisioner(migratorDataSource);
+
+        ProvisionResult result = await sut.Provision(slug, slug, $"a@{slug}.booqr.dk", ct);
+
+        try
+        {
+            await using (NpgsqlConnection connection = await fixture.OpenTenantConnection(result.TenantId, ct))
+            {
+                async Task<long> Insert(string sql, params object[] values)
+                {
+                    await using NpgsqlCommand command = new(sql, connection);
+                    foreach (var value in values)
+                    {
+                        command.Parameters.Add(new NpgsqlParameter { Value = value });
+                    }
+
+                    return Convert.ToInt64(await command.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture);
+                }
+
+                const string insertUser =
+                    "insert into users (email, role, created, modified, deleted) " +
+                    "values ($1, $2, now(), now(), $3) returning id";
+                var employeeId = await Insert(insertUser, $"e@{slug}.booqr.dk", UserRole.Employee, DBNull.Value);
+                var customerId = await Insert(insertUser, $"c1@{slug}.booqr.dk", UserRole.Customer, DBNull.Value);
+                await Insert(insertUser, $"c2@{slug}.booqr.dk", UserRole.Customer, DBNull.Value);
+                await Insert(insertUser, $"c3@{slug}.booqr.dk", UserRole.Customer, DateTimeOffset.UtcNow);
+                var locationId = await Insert(
+                    "insert into locations (name, created, modified) values ('L', now(), now()) returning id");
+                var serviceId = await Insert(
+                    "insert into services (name, duration, created, modified) " +
+                    "values ('S', interval '1 hour', now(), now()) returning id");
+
+                // (offset from now, deleted booking?) — slots are 1 hour and never overlap.
+                async Task AddBooking(string start, bool deleted)
+                {
+                    var bookingId = await Insert(
+                        "insert into bookings (customerid, serviceid, created, modified, deleted) " +
+                        $"values ($1, $2, now(), now(), {(deleted ? "now()" : "null")}) returning id",
+                        (int)customerId, (int)serviceId);
+                    await Insert(
+                        "insert into calendar (employeeid, starttime, endtime, locationid, bookingid, created, modified) " +
+                        $"values ($1, now() - interval '{start}', now() - interval '{start}' + interval '1 hour', $2, $3, now(), now()) " +
+                        "returning id",
+                        (int)employeeId, (int)locationId, bookingId);
+                }
+
+                await AddBooking("2 days", false); // counted
+                await AddBooking("40 days", false); // outside window
+                await AddBooking("3 days", true); // deleted booking
+                await AddBooking("-2 days", false); // in the future
+            }
+
+            IReadOnlyList<TenantStats> stats = await sut.Stats(ct);
+
+            TenantStats row = Assert.Single(stats, s => s.TenantId == result.TenantId);
+            Assert.Equal(slug, row.Slug);
+            Assert.Equal(1, row.Admins);
+            Assert.Equal(1, row.Employees);
+            Assert.Equal(2, row.Customers);
+            Assert.Equal(1, row.Bookings);
+        }
+        finally
+        {
+            await using NpgsqlDataSource cleanupDataSource = fixture.CreateMigratorDataSource();
+            TenantProvisioner cleanup = CreateProvisioner(cleanupDataSource);
+            await cleanup.Deprovision(result.TenantId, CancellationToken.None);
+        }
     }
 }

@@ -111,6 +111,8 @@ graph TD
     re-attached.
 - **List/inspect tenants:** query `public.tenants` as `booqr_registry` (or the migrator). Deleted tenants
   have a non-null `deleted`.
+- **Tenant stats:** `docker compose run --rm admin --stats` prints every active tenant with its user counts by
+  role and the live bookings starting in the past 30 days. It connects as each tenant role, so RLS applies.
 - **Change a user's role** (Customer/Employee/Admin): a tenant admin calls `PUT /api/users/{id}/role`
   with `{"role":"Employee"}`. The caller's Admin role is re-verified against the DB under a lock of all
   admin rows (defeats stale admin JWTs; a tenant can never lose its last admin). Self-change is

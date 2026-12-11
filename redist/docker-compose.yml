@@ -127,6 +127,7 @@ services:
   #   docker compose run --rm admin admin --provision alice
   #   docker compose run --rm admin admin --deprovision 3
   #   docker compose run --rm admin admin --rotate
+  #   docker compose run --rm admin admin --stats
   admin:
     image: klinkby/booqr:${API_TAG}
     env_file:
@@ -145,7 +146,7 @@ services:
       - BOOQR_MIGRATOR_USERNAME=booqr_migrator
       # BOOQR_MIGRATOR_PASSWORD, BOOQR_TENANT_MASTER_SECRET and
       # BOOQR_TENANT_MASTER_SECRET_NEW are injected from ./env/admin.env.
-    # No default command: `docker compose run --rm admin admin --migrate|--provision <slug>|--deprovision <id>|--rotate`.
+    # No default command: `docker compose run --rm admin admin --migrate|--provision <slug>|--deprovision <id>|--rotate|--stats`.
     # Not started by `docker compose up` (no `restart:`); a short-lived one-shot command, not a service.
     restart: "no"
     security_opt:

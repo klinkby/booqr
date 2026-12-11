@@ -18,9 +18,9 @@ namespace Klinkby.Booqr.Api.Admin;
 ///     </para>
 ///     <list type="bullet">
 ///         <item><description><c>BOOQR_ADMIN_CONNECTION_STRING</c> — base PostgreSQL connection string (host/socket + database only, no credentials).</description></item>
-///         <item><description><c>BOOQR_MIGRATOR_USERNAME</c> / <c>BOOQR_MIGRATOR_PASSWORD</c> — <c>booqr_migrator</c> credentials. Used by <c>--migrate</c>, <c>--provision</c>, <c>--deprovision</c>, <c>--rotate</c>.</description></item>
-///         <item><description><c>BOOQR_BATCH_USERNAME</c> / <c>BOOQR_BATCH_PASSWORD</c> — <c>booqr_batch</c> credentials. Not required by the current four commands (reserved for future cross-tenant admin tooling); validated lazily, not at startup.</description></item>
-///         <item><description><c>BOOQR_TENANT_MASTER_SECRET</c> — the current HMAC master secret used to derive <c>t_&lt;id&gt;</c> passwords. Used by <c>--provision</c> (to set the new role's password and to open a tenant connection for the seed admin insert).</description></item>
+///         <item><description><c>BOOQR_MIGRATOR_USERNAME</c> / <c>BOOQR_MIGRATOR_PASSWORD</c> — <c>booqr_migrator</c> credentials. Used by <c>--migrate</c>, <c>--provision</c>, <c>--deprovision</c>, <c>--rotate</c>, <c>--stats</c>.</description></item>
+///         <item><description><c>BOOQR_BATCH_USERNAME</c> / <c>BOOQR_BATCH_PASSWORD</c> — <c>booqr_batch</c> credentials. Not required by any current command (reserved for future cross-tenant admin tooling); validated lazily, not at startup.</description></item>
+///         <item><description><c>BOOQR_TENANT_MASTER_SECRET</c> — the current HMAC master secret used to derive <c>t_&lt;id&gt;</c> passwords. Used by <c>--provision</c> (to set the new role's password and to open a tenant connection for the seed admin insert) and by <c>--stats</c> (to connect as each tenant role).</description></item>
 ///         <item><description><c>BOOQR_TENANT_MASTER_SECRET_NEW</c> — the new master secret <c>--rotate</c> re-derives every tenant password under. Kept distinct from <c>BOOQR_TENANT_MASTER_SECRET</c> so rotation is explicit and can't silently no-op by rotating a secret onto itself.</description></item>
 ///     </list>
 ///     <para>Never logs any secret value read from these variables.</para>
