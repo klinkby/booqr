@@ -1,3 +1,4 @@
+using System.Text;
 using System.ComponentModel.DataAnnotations;
 using Microsoft.Extensions.Options;
 
@@ -38,6 +39,17 @@ internal sealed record BatchSettings
     /// <value>The password for the <c>booqr_batch</c> login role. Never logged.</value>
     [Required]
     public required string BatchPassword { get; set; }
+
+    // Redacts secrets from the compiler-generated ToString().
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("ConnectionString = ").Append("***");
+        builder.Append(", ");
+        builder.Append("BatchUsername = ").Append(BatchUsername);
+        builder.Append(", ");
+        builder.Append("BatchPassword = ").Append("***");
+        return true;
+    }
 }
 
 [OptionsValidator]

@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using System.Text;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.Extensions.Options;
 
 namespace Klinkby.Booqr.Infrastructure.Models;
@@ -41,6 +42,19 @@ internal sealed record InfrastructureSettings
     /// <value>The email address that appears in the "From" field of sent emails.</value>
     [Required]
     public required string MailClientFromAddress { get; set; }
+
+    // Redacts secrets from the compiler-generated ToString().
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("MailClientBaseAddress = ").Append(MailClientBaseAddress);
+        builder.Append(", ");
+        builder.Append("MailClientApiKey = ").Append("***");
+        builder.Append(", ");
+        builder.Append("MailClientAccount = ").Append(MailClientAccount);
+        builder.Append(", ");
+        builder.Append("MailClientFromAddress = ").Append(MailClientFromAddress);
+        return true;
+    }
 }
 
 [OptionsValidator]

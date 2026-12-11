@@ -1,4 +1,5 @@
-﻿using System.Collections.Specialized;
+﻿using System.Text;
+using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json.Serialization;
@@ -15,7 +16,18 @@ public sealed record ChangePasswordRequest(
         """, ErrorMessage = "Password is too simple")]
     string Password,
     [property: JsonIgnore]
-    string QueryString);
+    string QueryString)
+{
+    // Redacts secrets from the compiler-generated ToString().
+    [SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "Record PrintMembers must be an instance method.")]
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Password = ").Append("***");
+        builder.Append(", ");
+        builder.Append("QueryString = ").Append("***");
+        return true;
+    }
+}
 
 public partial class ChangePasswordCommand(
     IUserRepository userRepository,

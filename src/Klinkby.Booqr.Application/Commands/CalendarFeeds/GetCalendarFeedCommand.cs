@@ -1,3 +1,4 @@
+using System.Text;
 using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
@@ -6,7 +7,17 @@ using Microsoft.Extensions.Options;
 
 namespace Klinkby.Booqr.Application.Commands.CalendarFeeds;
 
-public sealed record GetCalendarFeedRequest(string QueryString, string Host);
+public sealed record GetCalendarFeedRequest(string QueryString, string Host)
+{
+    // Redacts secrets from the compiler-generated ToString().
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("QueryString = ").Append("***");
+        builder.Append(", ");
+        builder.Append("Host = ").Append(Host);
+        return true;
+    }
+}
 
 /// <summary>
 ///     A validated calendar feed: the VCALENDAR document as folded, CRLF-terminated content lines, produced

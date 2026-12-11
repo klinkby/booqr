@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.Extensions.Options;
 
 namespace Klinkby.Booqr.Application.Models;
@@ -33,6 +34,21 @@ public sealed record PasswordSettings
     /// </summary>
     [Required, Range(1, 3650)]
     public int CalendarFeedTimeoutDays { get; set; } = 365;
+
+    // Redacts secrets from the compiler-generated ToString().
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("HmacKey = ").Append("***");
+        builder.Append(", ");
+        builder.Append("ResetPath = ").Append(ResetPath);
+        builder.Append(", ");
+        builder.Append("ResetTimeoutHours = ").Append(ResetTimeoutHours);
+        builder.Append(", ");
+        builder.Append("SignUpTimeoutHours = ").Append(SignUpTimeoutHours);
+        builder.Append(", ");
+        builder.Append("CalendarFeedTimeoutDays = ").Append(CalendarFeedTimeoutDays);
+        return true;
+    }
 }
 
 

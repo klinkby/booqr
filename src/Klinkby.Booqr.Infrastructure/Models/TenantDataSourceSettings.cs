@@ -1,3 +1,4 @@
+using System.Text;
 using System.ComponentModel.DataAnnotations;
 using Microsoft.Extensions.Options;
 
@@ -45,6 +46,19 @@ internal sealed record TenantDataSourceSettings
     /// </summary>
     [Range(1, int.MaxValue)]
     public int MaxCacheEntries { get; set; } = 64;
+
+    // Redacts secrets from the compiler-generated ToString().
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("BaseConnectionString = ").Append("***");
+        builder.Append(", ");
+        builder.Append("MasterSecret = ").Append("***");
+        builder.Append(", ");
+        builder.Append("MaxPoolSize = ").Append(MaxPoolSize);
+        builder.Append(", ");
+        builder.Append("MaxCacheEntries = ").Append(MaxCacheEntries);
+        return true;
+    }
 }
 
 [OptionsValidator]

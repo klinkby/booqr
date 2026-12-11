@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Serialization;
 
 namespace Klinkby.Booqr.Core;
@@ -30,7 +31,28 @@ public sealed record User(
     string? PasswordHash,
     string Role,
     string? Name,
-    long? Phone) : Audit;
+    long? Phone) : Audit
+{
+    // Redacts secrets from the compiler-generated ToString().
+    protected override bool PrintMembers(StringBuilder builder)
+    {
+        if (base.PrintMembers(builder))
+        {
+            builder.Append(", ");
+        }
+
+        builder.Append("Email = ").Append(Email);
+        builder.Append(", ");
+        builder.Append("PasswordHash = ").Append("***");
+        builder.Append(", ");
+        builder.Append("Role = ").Append(Role);
+        builder.Append(", ");
+        builder.Append("Name = ").Append(Name);
+        builder.Append(", ");
+        builder.Append("Phone = ").Append(Phone);
+        return true;
+    }
+}
 
 /// <summary>
 ///     Represents a partially defined user with minimal editable properties.
@@ -66,6 +88,26 @@ public sealed record PartialUser : Audit
     public string? Role { get; init; }
     public string? Name { get; init; }
     public long? Phone { get; init; }
+
+    // Redacts secrets from the compiler-generated ToString().
+    protected override bool PrintMembers(StringBuilder builder)
+    {
+        if (base.PrintMembers(builder))
+        {
+            builder.Append(", ");
+        }
+
+        builder.Append("Email = ").Append(Email);
+        builder.Append(", ");
+        builder.Append("PasswordHash = ").Append("***");
+        builder.Append(", ");
+        builder.Append("Role = ").Append(Role);
+        builder.Append(", ");
+        builder.Append("Name = ").Append(Name);
+        builder.Append(", ");
+        builder.Append("Phone = ").Append(Phone);
+        return true;
+    }
 }
 
 /// <summary>
