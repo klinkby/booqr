@@ -28,7 +28,7 @@ public class ScheduledBackgroundServiceTests
     public async Task GIVEN_JobClaimed_WHEN_ScheduledTimeReached_THEN_TaskExecutes()
     {
         // arrange
-        FakeTimeProvider timeProvider = TestHelpers.TimeProvider;
+        TimerAwareTimeProvider timeProvider = new();
         timeProvider.SetUtcNow(new DateTimeOffset(
             DateTime.UtcNow.Date.AddHours(23).AddMinutes(59).AddSeconds(55), TimeSpan.Zero));
 
@@ -47,7 +47,7 @@ public class ScheduledBackgroundServiceTests
 
         // act
         await sut.StartAsync(CancellationToken.None);
-        await Task.Delay(100);
+        Assert.True(timeProvider.WaitForTimer(TimeSpan.FromSeconds(5)), "The service never awaited its schedule.");
         timeProvider.Advance(TimeSpan.FromSeconds(10));
 
         bool signaled = executed.Wait(TimeSpan.FromSeconds(5));
@@ -62,7 +62,7 @@ public class ScheduledBackgroundServiceTests
     public async Task GIVEN_JobAlreadyClaimed_WHEN_ScheduledTimeReached_THEN_TaskIsSkipped()
     {
         // arrange
-        FakeTimeProvider timeProvider = TestHelpers.TimeProvider;
+        TimerAwareTimeProvider timeProvider = new();
         timeProvider.SetUtcNow(new DateTimeOffset(
             DateTime.UtcNow.Date.AddHours(23).AddMinutes(59).AddSeconds(55), TimeSpan.Zero));
 
@@ -83,7 +83,7 @@ public class ScheduledBackgroundServiceTests
 
         // act
         await sut.StartAsync(CancellationToken.None);
-        await Task.Delay(100);
+        Assert.True(timeProvider.WaitForTimer(TimeSpan.FromSeconds(5)), "The service never awaited its schedule.");
         timeProvider.Advance(TimeSpan.FromSeconds(10));
 
         bool claimed = claimAttempted.Wait(TimeSpan.FromSeconds(5));

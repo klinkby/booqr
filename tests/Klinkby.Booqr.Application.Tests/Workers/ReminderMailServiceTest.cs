@@ -16,7 +16,7 @@ public class ReminderMailServiceTest
     public async Task GIVEN_BookingDetails_WHEN_CronTriggers_THEN_MailIsSent(BookingDetails[] bookingDetails)
     {
         // arrange
-        FakeTimeProvider timeProvider = TestHelpers.TimeProvider;
+        TimerAwareTimeProvider timeProvider = new();
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
         ServiceCollection services = CreateServiceCollection();
         using CountdownEvent cde = new(bookingDetails.Length);
@@ -66,7 +66,7 @@ public class ReminderMailServiceTest
             Options.Create(settings),
             NullLogger<ReminderMailService>.Instance);
         await sut.StartAsync(CancellationToken.None);
-        await Task.Delay(100); // let ExecuteAsync reach Task.Delay
+        Assert.True(timeProvider.WaitForTimer(TimeSpan.FromSeconds(5)), "The service never awaited its schedule.");
         timeProvider.Advance(TimeSpan.FromSeconds(5));
         cde.Wait(TimeSpan.FromSeconds(20));
         await sut.StopAsync(CancellationToken.None);

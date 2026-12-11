@@ -13,7 +13,7 @@ public class FlushTokenServiceTests
     public async Task GIVEN_ExpiredTokens_WHEN_ServiceRuns_THEN_TokensAreDeleted(int deletedCount)
     {
         // arrange
-        FakeTimeProvider timeProvider = TestHelpers.TimeProvider;
+        TimerAwareTimeProvider timeProvider = new();
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
 
         // The service triggers at midnight (TimeSpan.Zero).
@@ -59,8 +59,8 @@ public class FlushTokenServiceTests
 
         // Advance time to trigger the service (it triggers at midnight)
         // ScheduleBackgroundService calculates delay once at the start of loop.
-        // We need to wait a bit for it to enter the Delay call.
-        await Task.Delay(100);
+        // Wait until it is awaiting that delay, else advancing first makes it schedule the next day.
+        Assert.True(timeProvider.WaitForTimer(TimeSpan.FromSeconds(5)), "The service never awaited its schedule.");
         timeProvider.Advance(TimeSpan.FromSeconds(10));
 
         bool signaled = cde.Wait(TimeSpan.FromSeconds(5));
@@ -77,7 +77,7 @@ public class FlushTokenServiceTests
     public async Task GIVEN_RepositoryThrows_WHEN_ServiceRuns_THEN_ExceptionIsCaught()
     {
         // arrange
-        FakeTimeProvider timeProvider = TestHelpers.TimeProvider;
+        TimerAwareTimeProvider timeProvider = new();
         timeProvider.SetUtcNow(new DateTimeOffset(DateTime.UtcNow.Date.AddHours(23).AddMinutes(59).AddSeconds(55), TimeSpan.Zero));
 
         ServiceCollection services = new();
@@ -105,7 +105,7 @@ public class FlushTokenServiceTests
             NullLogger<FlushTokenService>.Instance);
 
         await sut.StartAsync(CancellationToken.None);
-        await Task.Delay(100);
+        Assert.True(timeProvider.WaitForTimer(TimeSpan.FromSeconds(5)), "The service never awaited its schedule.");
         timeProvider.Advance(TimeSpan.FromSeconds(10));
 
         bool signaled = cde.Wait(TimeSpan.FromSeconds(5));
