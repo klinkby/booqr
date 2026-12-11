@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using System.Text;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.Extensions.Options;
 
 namespace Klinkby.Booqr.Infrastructure.Models;
@@ -59,6 +60,21 @@ internal sealed record RegistrySettings
     /// <value>Defaults to 256.</value>
     [Range(1, int.MaxValue)]
     public int CacheSize { get; set; } = 256;
+
+    // Redacts secrets from the compiler-generated ToString().
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("ConnectionString = ").Append("***");
+        builder.Append(", ");
+        builder.Append("RegistryUsername = ").Append(RegistryUsername);
+        builder.Append(", ");
+        builder.Append("RegistryPassword = ").Append("***");
+        builder.Append(", ");
+        builder.Append("CacheTtl = ").Append(CacheTtl);
+        builder.Append(", ");
+        builder.Append("CacheSize = ").Append(CacheSize);
+        return true;
+    }
 }
 
 [OptionsValidator]

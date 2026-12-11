@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Options;
+﻿using System.Text;
+using Microsoft.Extensions.Options;
 
 namespace Klinkby.Booqr.Application.Models;
 
@@ -36,6 +37,21 @@ public sealed record JwtSettings
     /// </summary>
     [Required]
     public TimeSpan RefreshExpires { get; set; } = TimeSpan.FromDays(1);
+
+    // Redacts secrets from the compiler-generated ToString().
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Key = ").Append("***");
+        builder.Append(", ");
+        builder.Append("Issuer = ").Append(Issuer);
+        builder.Append(", ");
+        builder.Append("Audience = ").Append(Audience);
+        builder.Append(", ");
+        builder.Append("AccessExpires = ").Append(AccessExpires);
+        builder.Append(", ");
+        builder.Append("RefreshExpires = ").Append(RefreshExpires);
+        return true;
+    }
 }
 
 [OptionsValidator]

@@ -30,6 +30,8 @@
 - `TENANCY__MASTER_SECRET` — HMAC key used to derive each tenant role's password
   (`base64url(HMAC-SHA256(master_secret, tenant_id))`). Required by **both** the API (to connect as tenants)
   and the admin container (to set/rotate passwords). Store in your secret manager; never in the image or VCS.
+  Master secrets must be ≥ 32 bytes (`openssl rand -hex 32`). The admin CLI also accepts any variable as
+  `<NAME>_FILE` (path to a file, e.g. a Docker secret) to keep values out of `docker inspect`.
 - API connection string uses the **registry** role only. Admin connection string uses **migrator** (+ batch)
   credentials.
 - **Do not** give the API the `POSTGRES_USER`/superuser credentials (the pre-multi-tenant compose did — it
@@ -90,12 +92,12 @@ graph TD
    ```
    docker compose run --rm admin --migrate
    ```
-4. Provision the first tenant (creates the role, grants membership, seeds the initial admin user, prints a
-   tenant-bound activation link):
+4. Provision the first tenant (creates the role, grants membership, seeds the initial admin user with no
+   password):
    ```
    docker compose run --rm admin --provision <slug>
    ```
-5. Point DNS + TLS at the proxy (see §6), then hand the activation link to the tenant's administrator.
+5. Point DNS + TLS at the proxy (see §6), then tell the tenant's administrator to activate the seed admin via the password-reset flow on `https://<slug>.booqr.dk` (`POST /api/users/reset-password`).
 
 ## 4. Tenant lifecycle
 
@@ -103,7 +105,7 @@ graph TD
   - `<slug>` must be a DNS label (`^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$`). Reserved subdomains are the
     `Tenancy:ReservedSubdomains` config list (currently `www`, `status`, `mta-sts`) plus the apex.
   - Refuses to run if role `t_<id>` already exists (never adopts an orphan).
-  - Output includes the tenant id, and the initial-admin activation link — deliver it over a trusted channel.
+  - Output includes the tenant id and seed admin email; the admin activates via the password-reset flow (`POST /api/users/reset-password` on the tenant host) — no activation link is generated.
 - **Deprovision:** `docker compose run --rm admin --deprovision <id>`
   - Marks `tenants.deleted`, drops/locks `t_<id>`. The subdomain then resolves to `tenant-not-found` (browser
     is redirected to `www` by the SPA) within the registry cache TTL.
@@ -111,6 +113,8 @@ graph TD
     re-attached.
 - **List/inspect tenants:** query `public.tenants` as `booqr_registry` (or the migrator). Deleted tenants
   have a non-null `deleted`.
+- **Tenant stats:** `docker compose run --rm admin --stats` prints every active tenant with its user counts by
+  role and the live bookings starting in the past 30 days. It connects as each tenant role, so RLS applies.
 - **Change a user's role** (Customer/Employee/Admin): a tenant admin calls `PUT /api/users/{id}/role`
   with `{"role":"Employee"}`. The caller's Admin role is re-verified against the DB under a lock of all
   admin rows (defeats stale admin JWTs; a tenant can never lose its last admin). Self-change is

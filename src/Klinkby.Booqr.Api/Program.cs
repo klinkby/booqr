@@ -17,8 +17,8 @@ var timer = Stopwatch.StartNew();
 // provisioning/migration command against the database and exits without starting Kestrel or any
 // part of the web pipeline (docs/1-design.md "2b. Admin CLI (admin mode)"). Detected before the
 // WebApplicationBuilder is created so the admin path never touches tenant/registry HTTP request
-// context. The actual admin commands (provision/migrate/deprovision/rotate) are Phase 5; here we
-// only detect the flag and dispatch to the AdminRunner seam Phase 5 fills in.
+// context. Detects the flag and hands the remaining args to AdminRunner, which runs the command
+// and returns the process exit code.
 if (args.Length > 0 && string.Equals(args[0], "admin", StringComparison.OrdinalIgnoreCase))
 {
     return await AdminRunner.RunAsync(args[1..]);

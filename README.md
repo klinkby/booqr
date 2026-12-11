@@ -69,7 +69,7 @@ application:
 infrastructure layers.
 *   [Infrastructure](src/Klinkby.Booqr.Infrastructure): Manages data access (e.g., interaction with PostgreSQL) and external service integrations.
 Includes `Klinkby.Booqr.Infrastructure.Generators` for code generation.
-*   [Api](src/Klinkby.Booqr.Api): The entry point of the application, containing middleware configuration and all things HTTP. Run-mode is chosen by a leading arg: the web/API host (default), the control-plane admin CLI (`Admin/`, `admin --migrate|--provision|--deprovision|--rotate`), and the scheduled `worker` (`Worker/`). The `admin` and `worker` modes run as the same image in separate internal containers; `admin` holds the elevated provisioning credentials and never starts the web pipeline.
+*   [Api](src/Klinkby.Booqr.Api): The entry point of the application, containing middleware configuration and all things HTTP. Run-mode is chosen by a leading arg: the web/API host (default), the control-plane admin CLI (`Admin/`, `admin --migrate|--provision|--deprovision|--rotate|--stats`), and the scheduled `worker` (`Worker/`). The `admin` and `worker` modes run as the same image in separate internal containers; `admin` holds the elevated provisioning credentials and never starts the web pipeline.
 *   [Tests](tests): Contains unit and integration tests for various components of the solution, including
 `Klinkby.Booqr.Api.Tests`, `Klinkby.Booqr.Application.Tests`, and `Klinkby.Booqr.Infrastructure.Tests` using
 test containers to spin up a live PostgreSQL instance.

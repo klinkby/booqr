@@ -1,3 +1,4 @@
+using System.Text;
 namespace Klinkby.Booqr.Core;
 
 /// <summary>
@@ -18,7 +19,27 @@ public sealed record RefreshToken(
     DateTime Created,
     DateTime? Revoked = null,
     string? ReplacedBy = null
-);
+)
+{
+    // Redacts secrets from the compiler-generated ToString().
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Hash = ").Append("***");
+        builder.Append(", ");
+        builder.Append("Family = ").Append(Family);
+        builder.Append(", ");
+        builder.Append("UserId = ").Append(UserId);
+        builder.Append(", ");
+        builder.Append("Expires = ").Append(Expires);
+        builder.Append(", ");
+        builder.Append("Created = ").Append(Created);
+        builder.Append(", ");
+        builder.Append("Revoked = ").Append(Revoked);
+        builder.Append(", ");
+        builder.Append("ReplacedBy = ").Append("***");
+        return true;
+    }
+}
 
 /// <summary>
 /// Defines a contract for repository operations related to managing <see cref="RefreshToken"/> entities.

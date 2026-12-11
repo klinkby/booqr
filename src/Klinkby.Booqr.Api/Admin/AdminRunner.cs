@@ -1,3 +1,4 @@
+using System.Globalization;
 using Klinkby.Booqr.Infrastructure.Services;
 using Npgsql;
 
@@ -7,22 +8,18 @@ namespace Klinkby.Booqr.Api.Admin;
 ///     Dispatch for admin mode (docs/1-design.md "2b. Admin CLI (admin mode)"), selected by a
 ///     leading <c>admin</c> argument (the API's <c>Program.cs</c>): <c>admin --migrate</c>,
 ///     <c>admin --provision &lt;slug&gt;</c>, <c>admin --deprovision &lt;id&gt;</c>,
-///     <c>admin --rotate</c>.
+///     <c>admin --rotate</c>, <c>admin --stats</c>.
 /// </summary>
 /// <remarks>
-///     Part of the <c>admin</c> run-mode of the API image (this project's <c>Admin/</c> folder),
-///     selected by a leading <c>admin</c> arg in <c>Program.cs</c>. It holds the elevated
-///     <c>booqr_migrator</c>/<c>booqr_batch</c> provisioning logic. Keeping "the migrator/batch
-///     credentials never run on a request path" true is now a <b>runtime/composition</b> boundary
-///     (the admin mode never starts Kestrel and never touches the web host's DI graph), not the
-///     compile-time assembly boundary the former <c>Klinkby.Booqr.Control</c> project (with its
-///     <c>ControlTests</c> guard) provided.
+///     Part of the <c>admin</c> run-mode of the API image (this project's <c>Admin/</c> folder).
+///     The admin mode never starts Kestrel and never touches the web host's DI graph, so the elevated
+///     <c>booqr_migrator</c> credentials and tenant master secret never run on a request path — a
+///     runtime/composition boundary, not a compile-time assembly boundary.
 ///     <para>
-///     Each command builds its own minimal <see cref="NpgsqlDataSource" /> from
-///     <see cref="TenantProvisioner" /> (environment variables) — never a web host, never DI. The
-///     provisioning/deprovision/rotation logic itself lives in <see cref="AdminConfig" /> so it
-///     can be exercised directly by integration tests without going through this process-args/env
-///     seam.
+///     Each command builds its own minimal <see cref="NpgsqlDataSource" /> from environment variables
+///     (<see cref="AdminConfig" />) — never a web host, never DI. The provisioning/deprovision/rotation
+///     logic lives in <see cref="TenantProvisioner" /> and <see cref="TenantStatsQuery" /> so it can
+///     be exercised directly by integration tests without this process-args/env seam.
 ///     </para>
 /// </remarks>
 public static class AdminRunner
@@ -41,7 +38,7 @@ public static class AdminRunner
         if (args.Length == 0)
         {
             await Console.Error.WriteLineAsync(
-                "Usage: admin --migrate | --provision <slug> [seedAdminEmail] | --deprovision <id> | --rotate");
+                "Usage: admin --migrate | --provision <slug> [seedAdminEmail] | --deprovision <id> | --rotate | --stats");
             return UsageErrorExitCode;
         }
 
@@ -51,34 +48,47 @@ public static class AdminRunner
             "--provision" => await Provision(args.ElementAtOrDefault(1), args.ElementAtOrDefault(2)),
             "--deprovision" => await Deprovision(args.ElementAtOrDefault(1)),
             "--rotate" => await Rotate(),
+            "--stats" => await Stats(),
             _ => await UnknownCommand(args[0])
         };
     }
 
-    /// <summary>Applies pending migrations via <see cref="SchemaMigrator" />, connected as <c>booqr_migrator</c>.</summary>
-    private static async Task<int> Migrate()
+    /// <summary>
+    ///     Runs <paramref name="command" /> with a migrator data source and maps failures uniformly:
+    ///     bad input to <see cref="UsageErrorExitCode" />, config/database/connection errors to
+    ///     <see cref="FailureExitCode" />.
+    /// </summary>
+    private static async Task<int> Run(string verb, Func<NpgsqlDataSource, Task<int>> command)
     {
         try
         {
-            await using NpgsqlDataSource migratorDataSource =
-                NpgsqlDataSource.Create(AdminConfig.MigratorConnectionString());
-            SchemaMigrator migrator = new(migratorDataSource);
-            await migrator.Migrate();
-
-            await Console.Out.WriteLineAsync("Migrations applied. RLS coverage guard passed.");
-            return 0;
+            await using NpgsqlDataSource migrator = NpgsqlDataSource.Create(AdminConfig.MigratorConnectionString());
+            return await command(migrator);
+        }
+        catch (ArgumentException ex)
+        {
+            await Console.Error.WriteLineAsync($"Invalid input: {ex.Message}");
+            return UsageErrorExitCode;
         }
         catch (Exception ex) when (ex is InvalidOperationException or NpgsqlException)
         {
-            await Console.Error.WriteLineAsync($"Migration failed: {ex.Message}");
+            await Console.Error.WriteLineAsync($"{verb} failed: {ex.Message}");
             return FailureExitCode;
         }
     }
 
+    /// <summary>Applies pending migrations via <see cref="SchemaMigrator" />, connected as <c>booqr_migrator</c>.</summary>
+    private static Task<int> Migrate() =>
+        Run("Migration", async migrator =>
+        {
+            await new SchemaMigrator(migrator).Migrate();
+            await Console.Out.WriteLineAsync("Migrations applied. RLS coverage guard passed.");
+            return 0;
+        });
+
     /// <summary>
     ///     Provisions a new tenant (registry row, role, seed admin user), then emits the seeded
-    ///     admin's id/email to stdout. See <see cref="TenantProvisioner.Provision" /> for the
-    ///     activation-link design note.
+    ///     admin's id/email to stdout.
     /// </summary>
     private static async Task<int> Provision(string? slug, string? seedAdminEmail)
     {
@@ -91,43 +101,17 @@ public static class AdminRunner
 
         seedAdminEmail ??= $"admin@{slug}.booqr.dk";
 
-        try
+        return await Run("Provisioning", async migrator =>
         {
-            var baseConnectionString = AdminConfig.BaseConnectionString();
-            var masterSecret = AdminConfig.MasterSecret();
-
-            await using NpgsqlDataSource migratorDataSource =
-                NpgsqlDataSource.Create(AdminConfig.MigratorConnectionString());
-            TenantProvisioner provisioner = new(migratorDataSource, baseConnectionString, masterSecret);
-
-            ProvisionResult result = await provisioner.Provision(slug, slug, seedAdminEmail);
+            TenantLogin login = new(AdminConfig.BaseConnectionString(), AdminConfig.MasterSecret());
+            ProvisionResult result = await new TenantProvisioner(migrator).Provision(slug, slug, seedAdminEmail, login);
 
             await Console.Out.WriteLineAsync($"Provisioned tenant {result.TenantId} (slug '{result.Slug}', role \"{result.DbRole}\").");
             await Console.Out.WriteLineAsync($"Seeded admin user id {result.SeedAdminUserId} <{result.SeedAdminEmail}>.");
             await Console.Out.WriteLineAsync(
-                "No activation link was emitted: signed-link generation (ExpiringQueryString/PasswordSettings.HmacKey) "
-                + "is request-path logic in Klinkby.Booqr.Application that the admin run-mode deliberately keeps off "
-                + "the provisioning path (see docs/2-implementation.md layer boundaries; escalated to the orchestrator "
-                + "per the Phase-5 spec). Trigger activation for this user via the app's existing password-reset flow "
-                + "(POST /api/users/reset-password or equivalent) against the tenant's own subdomain.");
+                $"Activate the admin via the password-reset flow on https://{slug}.booqr.dk (POST /api/users/reset-password).");
             return 0;
-        }
-        catch (ArgumentException ex)
-        {
-            await Console.Error.WriteLineAsync($"Invalid input: {ex.Message}");
-            return UsageErrorExitCode;
-        }
-        catch (InvalidOperationException ex)
-        {
-            // Includes "role already exists" refusal.
-            await Console.Error.WriteLineAsync($"Provisioning failed: {ex.Message}");
-            return FailureExitCode;
-        }
-        catch (PostgresException ex)
-        {
-            await Console.Error.WriteLineAsync($"Provisioning failed: {ex.Message}");
-            return FailureExitCode;
-        }
+        });
     }
 
     /// <summary>Soft-deletes a tenant and drops its role.</summary>
@@ -139,14 +123,9 @@ public static class AdminRunner
             return UsageErrorExitCode;
         }
 
-        try
+        return await Run("Deprovisioning", async migrator =>
         {
-            await using NpgsqlDataSource migratorDataSource =
-                NpgsqlDataSource.Create(AdminConfig.MigratorConnectionString());
-            TenantProvisioner provisioner = new(
-                migratorDataSource, AdminConfig.BaseConnectionString(), AdminConfig.MasterSecret());
-
-            DeprovisionOutcome outcome = await provisioner.Deprovision(tenantId);
+            DeprovisionOutcome outcome = await new TenantProvisioner(migrator).Deprovision(tenantId);
 
             switch (outcome)
             {
@@ -162,37 +141,41 @@ public static class AdminRunner
                     await Console.Out.WriteLineAsync($"Tenant {tenantId} soft-deleted and role \"t_{tenantId}\" dropped.");
                     return 0;
             }
-        }
-        catch (PostgresException ex)
-        {
-            await Console.Error.WriteLineAsync($"Deprovisioning failed: {ex.Message}");
-            return FailureExitCode;
-        }
+        });
     }
 
     /// <summary>Rotates every tenant role's derived password under a new master secret.</summary>
-    private static async Task<int> Rotate()
-    {
-        try
+    private static Task<int> Rotate() =>
+        Run("Rotation", async migrator =>
         {
-            var newMasterSecret = AdminConfig.NewMasterSecret();
-
-            await using NpgsqlDataSource migratorDataSource =
-                NpgsqlDataSource.Create(AdminConfig.MigratorConnectionString());
-            TenantProvisioner provisioner = new(
-                migratorDataSource, AdminConfig.BaseConnectionString(), AdminConfig.MasterSecret());
-
-            var rotated = await provisioner.Rotate(newMasterSecret);
-
+            var rotated = await new TenantProvisioner(migrator).Rotate(AdminConfig.NewMasterSecret());
             await Console.Out.WriteLineAsync($"Rotated {rotated} tenant role password(s).");
             return 0;
-        }
-        catch (PostgresException ex)
+        });
+
+    /// <summary>Prints per-tenant user counts by role and recent live bookings for every active tenant.</summary>
+    private static Task<int> Stats() =>
+        Run("Stats", async migrator =>
         {
-            await Console.Error.WriteLineAsync($"Rotation failed: {ex.Message}");
-            return FailureExitCode;
-        }
-    }
+            TenantLogin login = new(AdminConfig.BaseConnectionString(), AdminConfig.MasterSecret());
+            var stats = await TenantStatsQuery.Run(migrator, login);
+            if (stats.Count == 0)
+            {
+                await Console.Out.WriteLineAsync("No active tenants.");
+                return 0;
+            }
+
+            var slugWidth = Math.Max(4, stats.Max(s => s.Slug.Length));
+            await Console.Out.WriteLineAsync(string.Create(CultureInfo.InvariantCulture,
+                $"{"Id",5}  {"Slug".PadRight(slugWidth)}  {"Created",-10}  {"Admins",6}  {"Employees",9}  {"Customers",9}  {"Bookings",8}"));
+            foreach (TenantStats s in stats)
+            {
+                await Console.Out.WriteLineAsync(string.Create(CultureInfo.InvariantCulture,
+                    $"{s.TenantId,5}  {s.Slug.PadRight(slugWidth)}  {s.Created.UtcDateTime:yyyy-MM-dd}  {s.Admins,6}  {s.Employees,9}  {s.Customers,9}  {s.Bookings,8}"));
+            }
+
+            return 0;
+        });
 
     private static async Task<int> UnknownCommand(string command)
     {
