@@ -50,7 +50,7 @@ Each user can subscribe their own bookings in a calendar app (Google Calendar, O
 
 *   Get your link: `GET /api/users/{id}/calendar-feed-link` with your own user id and a signed-in token. Only your own id is allowed (403 otherwise, also for employees and admins). The response contains `url` and `expires`.
 *   Subscribe: add the `url` as a new calendar subscription by URL in your calendar app. The app polls it; no sign-in is needed.
-*   Contents: your bookings as customer or assigned employee, from Monday 00:00 (Europe/Copenhagen) of the current week until three months from now. Each event shows the service name and the location, and links back to the app: customers to their profile page, employees and admins to the booking in the admin plan view.
+*   Contents: your bookings as customer or assigned employee, from Monday 00:00 (Europe/Copenhagen) of the current week until three months from now. Each event shows the service name and the location, and links back to the app: customers to their profile page, employees and admins to the booking in the admin plan view. The link is sent as both the `URL` and the `DESCRIPTION` of each event, because Google Calendar only shows it from the description.
 *   Lifetime: the link expires after `PasswordSettings:CalendarFeedTimeoutDays` (default 365). Fetch a new link to refresh it.
 *   The link is a secret: anyone holding it can read your booking schedule. Do not share it.
 *   Revoke: changing your password invalidates every calendar link issued before the change. Fetch a new link and subscribe again in your calendar app.
