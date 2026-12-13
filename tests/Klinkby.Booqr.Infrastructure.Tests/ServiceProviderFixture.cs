@@ -29,7 +29,7 @@ public sealed class ServiceProviderFixture : IAsyncLifetime
     // Deterministic placeholder passwords from redist/initdb/01-control-plane.sql. Production
     // deployments rotate these; tests connect with the same fixed values initdb creates the roles
     // with, so there's nothing to coordinate out-of-band.
-    private const string MigratorPassword = "changeme_booqr_migrator";
+    internal const string MigratorPassword = "changeme_booqr_migrator";
 
     // Deterministic placeholder password for booqr_registry from redist/initdb/01-control-plane.sql
     // (see MigratorPassword above for the same rationale).
@@ -270,6 +270,9 @@ public sealed class ServiceProviderFixture : IAsyncLifetime
             $"""create role "{role}" login password '{password}' nobypassrls""");
         await connection.ExecuteAsync($"""grant booqr_tenant to "{role}" """);
         await connection.ExecuteAsync($"""alter role "{role}" set search_path = app""");
+        // Match production, where booqr_migrator creates t_<id> itself and so implicitly holds ADMIN OPTION
+        // on it (PG16+ CREATEROLE semantics) — required by TenantProvisioner.Rotate/Deprovision.
+        await connection.ExecuteAsync($"""grant "{role}" to booqr_migrator with admin option, inherit false, set false""");
 
         return tenantId;
     }
