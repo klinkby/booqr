@@ -24,3 +24,8 @@ updates:
       default-days: 7
     schedule:
       interval: "weekly"
+    ignore:
+      # A Postgres major bump needs a dump/restore and a new PGDATA path
+      # (/var/lib/postgresql/<major>/docker), so do it by hand, not via Dependabot.
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
