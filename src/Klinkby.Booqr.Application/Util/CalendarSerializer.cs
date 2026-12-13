@@ -47,7 +47,10 @@ internal static class CalendarSerializer
             yield return Line("LAST-MODIFIED:" + FormatUtc(e.Modified));
             yield return Line("SUMMARY:" + EscapeText(e.Service));
             yield return Line("LOCATION:" + EscapeText(FormatLocation(e)));
-            yield return Line("URL:" + (staffLinks ? PlanUrl(host, e) : $"https://{host}/profile"));
+            string url = staffLinks ? PlanUrl(host, e) : $"https://{host}/profile";
+            yield return Line("URL:" + url);
+            // Google Calendar ignores URL on subscribed feeds but linkifies a URL in the description.
+            yield return Line("DESCRIPTION:" + EscapeText(url));
             yield return Line("END:VEVENT");
         }
 

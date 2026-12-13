@@ -20,6 +20,7 @@ public class CalendarSerializerTests
         string output = await Serialize("Bookings", Host, Stamp, [Event(Stamp)]);
 
         Assert.Contains("URL:https://booqr.example/profile\r\n", output, StringComparison.Ordinal);
+        Assert.Contains("DESCRIPTION:https://booqr.example/profile\r\n", output, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -37,8 +38,9 @@ public class CalendarSerializerTests
 
         // The long URL line is folded at 75 octets; calendar clients unfold it.
         string output = folded.Replace("\r\n ", "", StringComparison.Ordinal);
-        Assert.Contains($"URL:https://booqr.example/admin/plan/42?from={from}&to={to}\r\n", output,
-            StringComparison.Ordinal);
+        string url = $"https://booqr.example/admin/plan/42?from={from}&to={to}";
+        Assert.Contains($"URL:{url}\r\n", output, StringComparison.Ordinal);
+        Assert.Contains($"DESCRIPTION:{url}\r\n", output, StringComparison.Ordinal);
     }
 
     [Theory]
