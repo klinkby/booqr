@@ -757,6 +757,42 @@ public class ImportTakeoutCommandTests
 
     [Theory]
     [ApplicationAutoData]
+    public async Task GIVEN_DocumentWithNullCollections_WHEN_Execute_THEN_ImportsNothingAndCommits(DateTime t0)
+    {
+        // JSON null collections bypass the non-nullable annotations; the import treats them as empty.
+        TakeoutDocument document = new(TakeoutDocument.CurrentSchemaVersion, t0, TenantSlug,
+            TakeoutScope.TenantWorkspace, null!, null!, null!, null!, null!);
+
+        var result = await _sut.Execute(CreateRequest(document));
+
+        var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
+        Assert.Equal(0, success.Value.Users.Created);
+        Assert.Equal(0, success.Value.Calendar.Created);
+        _transaction.Verify(x => x.Commit(It.IsAny<CancellationToken>()), Times.Once);
+        _users.Verify(x => x.Add(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
+        _calendar.Verify(x => x.Add(It.IsAny<CalendarEvent>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_ServiceWithoutEmployeeIds_WHEN_Execute_THEN_CreatedWithoutAssignment(
+        DateTime t0,
+        int serviceId)
+    {
+        _services.Setup(x => x.Add(It.IsAny<Service>(), It.IsAny<CancellationToken>())).ReturnsAsync(serviceId);
+        var service = new TakeoutService(ServiceSourceId, "Haircut", SlotLength, null!);
+        TakeoutDocument document = CreateDocument(t0, services: [service]);
+
+        var result = await _sut.Execute(CreateRequest(document));
+
+        var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
+        Assert.Equal(1, success.Value.Services.Created);
+        _employeeServices.Verify(x => x.Assign(It.IsAny<int>(), It.IsAny<int[]>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
     public async Task GIVEN_ServiceEmployeeIdsNotStaff_WHEN_Execute_THEN_UnmappedAssignmentsSkipped(
         DateTime t0,
         int serviceId,

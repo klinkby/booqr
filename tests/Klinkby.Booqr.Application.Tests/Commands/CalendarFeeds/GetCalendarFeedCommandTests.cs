@@ -31,13 +31,13 @@ public class GetCalendarFeedCommandTests
 
     private ExpiringQueryString Signer => new(Options.Create(Settings), _time);
 
-    private GetCalendarFeedCommand CreateSut() => new(
+    private GetCalendarFeedCommand CreateSut(ITenantContext? tenantContext = null) => new(
         _users.Object,
         _feed.Object,
         Signer,
         Options.Create(Settings),
         _time,
-        CreateTenantContext(TenantId),
+        tenantContext ?? CreateTenantContext(TenantId),
         NullLogger<GetCalendarFeedCommand>.Instance);
 
     private static User WithBcrypt(User user, string password = "Passw0rd!") =>
@@ -271,6 +271,87 @@ public class GetCalendarFeedCommandTests
         AssertNotFound(await sut.Execute(new GetCalendarFeedRequest(oldLink, Host)));
         Assert.IsType<Success<CalendarFeed>>(
             (await sut.Execute(new GetCalendarFeedRequest(Link(current), Host))).Value);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_SignedNonNumericId_WHEN_Execute_THEN_NotFound(User generated, string id)
+    {
+        User user = WithBcrypt(generated);
+        Returns(user);
+        NameValueCollection parameters = user.GetCalendarFeedParameters(TenantId, Key);
+        parameters[Query.Id] = id;
+
+        await AssertRejected(Signer.Create(Lifetime, parameters));
+        _users.Verify(x => x.GetById(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_SignedNonNumericTenant_WHEN_Execute_THEN_NotFound(User generated, string tenant)
+    {
+        User user = WithBcrypt(generated);
+        Returns(user);
+        NameValueCollection parameters = user.GetCalendarFeedParameters(TenantId, Key);
+        parameters[Query.Tenant] = tenant;
+
+        await AssertRejected(Signer.Create(Lifetime, parameters));
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_NoTenantResolved_WHEN_Execute_THEN_NotFound(User generated)
+    {
+        User user = WithBcrypt(generated);
+        Returns(user);
+        Mock<ITenantContext> noTenant = new();
+        noTenant.SetupGet(x => x.HasTenant).Returns(false);
+
+        AssertNotFound(await CreateSut(noTenant.Object).Execute(new GetCalendarFeedRequest(Link(user), Host)));
+        AssertRepoNeverCalled();
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_UserWithoutPassword_WHEN_Execute_THEN_NotFound(User generated)
+    {
+        User user = WithBcrypt(generated);
+        var link = Link(user);
+        Returns(user with { PasswordHash = null });
+
+        await AssertRejected(link);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_TenantWithoutDisplayName_WHEN_Execute_THEN_DefaultCalendarName(User generated)
+    {
+        User user = WithBcrypt(generated);
+        Returns(user);
+        Mock<ITenantContext> tenant = new();
+        tenant.SetupGet(x => x.HasTenant).Returns(true);
+        tenant.SetupGet(x => x.TenantId).Returns(TenantId);
+        tenant.SetupGet(x => x.DisplayName).Returns(" ");
+
+        string content = await Render(await CreateSut(tenant.Object).Execute(new GetCalendarFeedRequest(Link(user), Host)));
+
+        Assert.Contains("X-WR-CALNAME:Booqr\r\n", content, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_MaxEvents_WHEN_Execute_THEN_AllEventsRendered(User generated, CalendarFeedEvent evt)
+    {
+        User user = WithBcrypt(generated);
+        Returns(user);
+        _feed.Setup(x => x.GetEvents(user.Id, It.IsAny<DateTime>(), It.IsAny<DateTime>(),
+                MaxEvents, It.IsAny<CancellationToken>()))
+            .Returns(Yield(Enumerable.Repeat(evt, MaxEvents).ToArray()));
+
+        string content = await Render(await CreateSut().Execute(new GetCalendarFeedRequest(Link(user), Host)));
+
+        var eventCount = content.Split("BEGIN:VEVENT\r\n").Length - 1;
+        Assert.Equal(MaxEvents, eventCount);
     }
 
     [Theory]
