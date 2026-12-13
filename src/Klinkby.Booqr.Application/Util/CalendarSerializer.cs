@@ -19,12 +19,14 @@ internal static class CalendarSerializer
     ///     so the document is never buffered whole; the caller writes the lines out as UTF-8.
     /// </summary>
     /// <param name="calendarName">Calendar display name, emitted as X-WR-CALNAME.</param>
-    /// <param name="uidHost">Host part of each event UID, i.e. <c>booking-{id}@{uidHost}</c>.</param>
+    /// <param name="host">Tenant host: the UID is <c>booking-{id}@{host}</c> and the event URL points at it.</param>
     /// <param name="stamp">DTSTAMP for the whole document (UTC).</param>
+    /// <param name="staffLinks">True for employees/admins (link to the plan view); false for customers (profile).</param>
     /// <param name="events">The events to publish; may be empty. Enumerated once, as lines are produced.</param>
     /// <param name="cancellation">Cancels the enumeration.</param>
-    internal static async IAsyncEnumerable<string> Lines(string calendarName, string uidHost, DateTime stamp,
-        IAsyncEnumerable<CalendarFeedEvent> events, [EnumeratorCancellation] CancellationToken cancellation = default)
+    internal static async IAsyncEnumerable<string> Lines(string calendarName, string host, DateTime stamp,
+        bool staffLinks, IAsyncEnumerable<CalendarFeedEvent> events,
+        [EnumeratorCancellation] CancellationToken cancellation = default)
     {
         yield return Line("BEGIN:VCALENDAR");
         yield return Line("VERSION:2.0");
@@ -34,22 +36,39 @@ internal static class CalendarSerializer
         yield return Line("X-WR-CALNAME:" + EscapeText(calendarName));
 
         string dtStamp = FormatUtc(stamp);
-        string host = EscapeText(uidHost);
+        string uidHost = EscapeText(host);
         await foreach (CalendarFeedEvent e in events.WithCancellation(cancellation))
         {
             yield return Line("BEGIN:VEVENT");
-            yield return Line("UID:booking-" + e.Id.ToString(CultureInfo.InvariantCulture) + "@" + host);
+            yield return Line("UID:booking-" + e.Id.ToString(CultureInfo.InvariantCulture) + "@" + uidHost);
             yield return Line("DTSTAMP:" + dtStamp);
             yield return Line("DTSTART:" + FormatUtc(e.StartTime));
             yield return Line("DTEND:" + FormatUtc(e.EndTime));
             yield return Line("LAST-MODIFIED:" + FormatUtc(e.Modified));
             yield return Line("SUMMARY:" + EscapeText(e.Service));
             yield return Line("LOCATION:" + EscapeText(FormatLocation(e)));
+            yield return Line("URL:" + (staffLinks ? PlanUrl(host, e) : $"https://{host}/profile"));
             yield return Line("END:VEVENT");
         }
 
         yield return Line("END:VCALENDAR");
     }
+
+    /// <summary>
+    ///     The admin plan view of the booking, with its Danish calendar week (Monday to next Monday) as the
+    ///     range, so the page need not look the booking up first. URI value: not TEXT-escaped; every part is URL-safe.
+    /// </summary>
+    private static string PlanUrl(string host, CalendarFeedEvent e)
+    {
+        DateOnly local = MailTime.LocalDate(e.StartTime);
+        DateOnly monday = local.AddDays(-(((int)local.DayOfWeek + 6) % 7));
+        return $"https://{host}/admin/plan/{e.Id.ToString(CultureInfo.InvariantCulture)}"
+               + $"?from={FormatQuery(MailTime.DayRangeUtc(monday).From)}"
+               + $"&to={FormatQuery(MailTime.DayRangeUtc(monday.AddDays(7)).From)}";
+    }
+
+    private static string FormatQuery(DateTime utc) =>
+        utc.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 
     /// <summary>Joins the location name and non-blank address parts; zip and city share one part.</summary>
     private static string FormatLocation(CalendarFeedEvent e) =>

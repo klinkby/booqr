@@ -114,6 +114,29 @@ public class GetCalendarFeedCommandTests
     }
 
     [Theory]
+    [InlineAutoData(UserRole.Customer, false)]
+    [InlineAutoData(UserRole.Employee, true)]
+    [InlineAutoData(UserRole.Admin, true)]
+    public async Task GIVEN_UserRole_WHEN_Execute_THEN_EventUrlMatchesRole(
+        string role, bool staff, User generated, CalendarFeedEvent evt)
+    {
+        User user = WithBcrypt(generated with { Role = role });
+        Returns(user);
+        _feed.Setup(x => x.GetEvents(user.Id, It.IsAny<DateTime>(), It.IsAny<DateTime>(),
+                It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Returns(Yield(evt));
+
+        Result<CalendarFeed> result = await CreateSut().Execute(new GetCalendarFeedRequest(Link(user), Host));
+
+        string content = await Render(result);
+        string expected = staff
+            ? $"URL:https://{Host}/admin/plan/{evt.Id.ToString(CultureInfo.InvariantCulture)}?from="
+            : $"URL:https://{Host}/profile\r\n";
+        Assert.Contains(expected, content, StringComparison.Ordinal);
+        Assert.Equal(staff, content.Contains("/admin/", StringComparison.Ordinal));
+    }
+
+    [Theory]
     // Monday, just after local midnight (Sunday 23:30Z = Monday 00:30 CET)
     [InlineData("2026-11-22T23:30:00Z", "2026-11-22T23:00:00Z")]
     // Monday midday
