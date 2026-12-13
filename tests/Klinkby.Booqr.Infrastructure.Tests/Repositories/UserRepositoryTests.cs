@@ -45,6 +45,30 @@ public sealed class UserRepositoryTests(ServiceProviderFixture serviceProvider)
 
     [Theory]
     [IntegrationAutoData]
+    public async Task GIVEN_User_WHEN_Update_THEN_NamePersisted(User user, string name)
+    {
+        bool updated;
+        User? actual;
+        await _transaction.Begin();
+        try
+        {
+            int id = await _sut.Add(user);
+            User current = (await _sut.GetById(id))!;
+
+            updated = await _sut.Update(current with { Name = name }, CancellationToken.None);
+            actual = await _sut.GetById(id);
+        }
+        finally
+        {
+            await _transaction.Rollback();
+        }
+
+        Assert.True(updated);
+        Assert.Equal(name, actual!.Name);
+    }
+
+    [Theory]
+    [IntegrationAutoData]
     public async Task GIVEN_User_WHEN_GetByIdForUpdate_THEN_ReturnsUserOrNullIfDeleted(User user)
     {
         User? live;

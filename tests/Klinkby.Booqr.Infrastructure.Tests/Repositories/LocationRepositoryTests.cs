@@ -36,4 +36,20 @@ public sealed class LocationRepositoryTests(ServiceProviderFixture serviceProvid
             },
             actual);
     }
+
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_AlreadyDeletedLocation_WHEN_Add_THEN_ThrowsInvalidOperation(Location location, DateTime t0)
+    {
+        Location deleted = location with { Deleted = t0 };
+        await _transaction.Begin();
+        try
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.Add(deleted));
+        }
+        finally
+        {
+            await _transaction.Rollback();
+        }
+    }
 }

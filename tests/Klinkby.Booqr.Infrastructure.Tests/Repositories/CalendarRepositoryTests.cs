@@ -377,4 +377,100 @@ public sealed class CalendarRepositoryTests(ServiceProviderFixture serviceProvid
         Assert.False(deleted);
         Assert.False(other);
     }
+
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_EventLinkedToBooking_WHEN_GetByBookingId_THEN_ReturnsOnlyLiveEvent(User employee,
+        Location location, Service service, User customer, Booking booking, DateTime startDate, TimeSpan duration)
+    {
+        DateTime endDate = startDate.Add(duration);
+        CalendarEvent? actual;
+        CalendarEvent? unknown;
+        CalendarEvent? afterDelete;
+        int bookingId;
+        int eventId;
+        await _transaction.Begin(CancellationToken.None);
+        try
+        {
+            var employeeId = await _users.Add(employee with { Role = UserRole.Employee });
+            var locationId = await _locations.Add(location);
+            var serviceId = await _services.Add(service);
+            var customerId = await _users.Add(customer with { Role = UserRole.Customer });
+            bookingId = await _bookings.Add(booking with { ServiceId = serviceId, CustomerId = customerId });
+            eventId = await _sut.Add(new CalendarEvent(employeeId, locationId, bookingId, startDate, endDate));
+
+            actual = await _sut.GetByBookingId(bookingId, CancellationToken.None);
+            unknown = await _sut.GetByBookingId(int.MaxValue, CancellationToken.None);
+            await _sut.Delete(eventId, CancellationToken.None);
+            afterDelete = await _sut.GetByBookingId(bookingId, CancellationToken.None);
+        }
+        finally
+        {
+            await _transaction.Rollback(CancellationToken.None);
+        }
+
+        Assert.NotNull(actual);
+        Assert.Equal(eventId, actual.Id);
+        Assert.Equal(bookingId, actual.BookingId);
+        Assert.Null(unknown);
+        Assert.Null(afterDelete);
+    }
+
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_Event_WHEN_Update_THEN_ChangedEndTimePersisted(User employee, Location location,
+        DateTime startDate, TimeSpan duration)
+    {
+        DateTime endDate = startDate.Add(duration);
+        DateTime newEndDate = endDate.Add(duration);
+        bool updated;
+        CalendarEvent? actual;
+        await _transaction.Begin(CancellationToken.None);
+        try
+        {
+            var employeeId = await _users.Add(employee with { Role = UserRole.Employee });
+            var locationId = await _locations.Add(location);
+            var eventId = await _sut.Add(new CalendarEvent(employeeId, locationId, null, startDate, endDate));
+            CalendarEvent current = (await _sut.GetById(eventId, CancellationToken.None))!;
+
+            updated = await _sut.Update(current with { EndTime = newEndDate }, CancellationToken.None);
+            actual = await _sut.GetById(eventId, CancellationToken.None);
+        }
+        finally
+        {
+            await _transaction.Rollback(CancellationToken.None);
+        }
+
+        Assert.True(updated);
+        Assert.Equal(newEndDate, actual!.EndTime, TimeSpan.FromMilliseconds(1));
+    }
+
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_DeletedEvent_WHEN_Undelete_THEN_EventIsLiveAgain(User employee, Location location,
+        DateTime startDate, TimeSpan duration)
+    {
+        DateTime endDate = startDate.Add(duration);
+        bool undeleted;
+        CalendarEvent? actual;
+        await _transaction.Begin(CancellationToken.None);
+        try
+        {
+            var employeeId = await _users.Add(employee with { Role = UserRole.Employee });
+            var locationId = await _locations.Add(location);
+            var eventId = await _sut.Add(new CalendarEvent(employeeId, locationId, null, startDate, endDate));
+            await _sut.Delete(eventId, CancellationToken.None);
+
+            undeleted = await _sut.Undelete(eventId, CancellationToken.None);
+            actual = await _sut.GetById(eventId, CancellationToken.None);
+        }
+        finally
+        {
+            await _transaction.Rollback(CancellationToken.None);
+        }
+
+        Assert.True(undeleted);
+        Assert.NotNull(actual);
+        Assert.Null(actual.Deleted);
+    }
 }

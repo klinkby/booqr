@@ -50,6 +50,14 @@ public sealed class HandlebarsTests
 
 
     [Fact]
+    public void GIVEN_TemplateWithoutTokens_THEN_TemplateIsReturnedUnchanged()
+    {
+        var actual = Handlebars.Replace("Plain text, no tokens", new());
+
+        Assert.Equal("Plain text, no tokens", actual);
+    }
+
+    [Fact]
     public void GIVEN_EmptyTemplate_THEN_ReturnsEmptyString()
     {
         var actual = Handlebars.Replace(ReadOnlySpan<char>.Empty, new());
