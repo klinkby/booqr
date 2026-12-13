@@ -33,7 +33,7 @@ data, with isolation enforced by the database itself.
 *   **[CLEF structured logging](https://github.com/Serilog/serilog-formatting-compact)** via [NLog](https://nlog-project.org/): Compact Log Event Format for efficient json log sink.
 *   **Container Security**: Runs rootless in tiny [Alpine Linux](https://alpinelinux.org/) [images (~17MB image)](https://hub.docker.com/r/klinkby/booqr/tags) with immutable filesystem.
 *   **Password handling**: Email-verified user accounts with [BCrypt](https://en.wikipedia.org/wiki/Bcrypt) password hashing and timing attack mitigation.
-*   **PostgreSQL Backend**: Reliable data storage in [Npgsql 18](https://www.npgsql.org/) container with schema bootstrapping.
+*   **PostgreSQL Backend**: Reliable data storage in [PostgreSQL 19](https://www.postgresql.org/) container via [Npgsql](https://www.npgsql.org/), with schema bootstrapping.
 *   **[JWT Authentication](https://jwt.io/)**: Secure API authentication with [Microsoft.AspNetCore.Authentication.JwtBearer](https://www.nuget.org/packages/Microsoft.AspNetCore.Authentication.JwtBearer).
 *   **Refresh Token Rotation**: Opaque refresh tokens with 240-bit cryptographic entropy, family-based tracking for reuse detection, and automatic revocation on compromise.
 *   **HttpOnly Cookies**: Secure refresh token storage with `HttpOnly`, `Secure`, `SameSite=Strict`, and path-scoped attributes to prevent XSS and CSRF attacks.
