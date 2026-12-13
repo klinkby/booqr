@@ -163,7 +163,7 @@ services:
           cpus: '0.1'
 
   postgres:
-    image: postgres:19-alpine3.24
+    image: postgres:19-alpine3.25
     env_file:
       - ./env/postgres.env
     environment:
@@ -174,7 +174,10 @@ services:
       - POSTGRES_HOST_AUTH_METHOD=scram-sha-256
     read_only: true
     volumes:
-      - /mnt/postgres-hel1-1/booqr:/var/lib/postgresql/18/docker
+      # PGDATA is per-major (/var/lib/postgresql/<major>/docker): a major bump needs a new host
+      # dir + dump/restore (backup/README.md "Major Postgres upgrade"). An unmatched mount makes
+      # the image initdb an empty cluster in an anonymous volume, silently.
+      - /mnt/postgres-hel1-1/booqr19:/var/lib/postgresql/19/docker
       - ./initdb:/docker-entrypoint-initdb.d:ro
       - postgres_socket:/var/run/postgresql
     tmpfs:
@@ -205,7 +208,7 @@ services:
       - '80:8080/tcp'
       - '443:8443/tcp'
       - '443:8443/udp'
-    image: haproxytech/haproxy-alpine:3.4.8
+    image: haproxytech/haproxy-alpine:3.5.0
     volumes:
       - ./web-gateway/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
       - /root/certs.pem:/etc/ssl/certs/certs.pem:ro

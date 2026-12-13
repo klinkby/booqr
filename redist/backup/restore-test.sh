@@ -8,7 +8,10 @@ set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 # shellcheck disable=SC1091
-. "$BASE/.env"        # interpolation-only: POSTGRES_IMAGE, POSTGRES_DB, POSTGRES_USER (no secrets)
+. "$BASE/.env"        # interpolation-only: POSTGRES_DB, POSTGRES_USER (no secrets)
+# Scratch image: the live container's, unless overridden (e.g. POSTGRES_IMAGE=postgres:<next major>
+# for a dry run of a major upgrade).
+POSTGRES_IMAGE=${POSTGRES_IMAGE:-$(docker inspect -f '{{.Config.Image}}' "$PG")}
 
 T=booqr-restore-test
 W=$(mktemp -d)
