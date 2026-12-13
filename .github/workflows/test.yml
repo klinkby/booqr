@@ -33,11 +33,15 @@ jobs:
         run: dotnet build --no-restore
 
       - name: Test
-        run: dotnet test --no-build --verbosity normal --coverage --coverage-output-format cobertura
+        # MTP writes coverage under each test project's bin/ by default, which the Codecov uploader
+        # never found (no upload since the MTP migration in #151); collect it in one known place.
+        run: dotnet test --no-build --verbosity normal --coverage --coverage-output-format cobertura --coverage-settings ${{ github.workspace }}/coverage.config --results-directory ${{ github.workspace }}/coverage
 
       - name: Upload coverage reports
         uses: codecov/codecov-action@v7.1.1
         if: success()
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage/*.cobertura.xml
+          disable_search: true
           fail_ci_if_error: false
