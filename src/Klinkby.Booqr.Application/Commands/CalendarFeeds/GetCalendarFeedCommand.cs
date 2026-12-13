@@ -99,6 +99,7 @@ public sealed partial class GetCalendarFeedCommand(
         // The link is fully validated; the events are read and serialized only as the response is written.
         IAsyncEnumerable<CalendarFeedEvent> events = calendarFeedRepository.GetEvents(userId, from, to, MaxEvents, cancellation);
         return new CalendarFeed(CalendarSerializer.Lines(calendarName, query.Host, now,
+            user.Role is UserRole.Employee or UserRole.Admin,
             WarnIfTruncated(events, userId, cancellation), cancellation));
     }
 

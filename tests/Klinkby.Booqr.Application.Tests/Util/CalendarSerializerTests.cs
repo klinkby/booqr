@@ -9,9 +9,37 @@ public class CalendarSerializerTests
     private static readonly DateTime Stamp = new(2026, 11, 1, 8, 0, 0, DateTimeKind.Utc);
 
     private static async Task<string> Serialize(string calendarName, string host, DateTime stamp,
-        IEnumerable<CalendarFeedEvent> events) =>
-        string.Concat(await CalendarSerializer.Lines(calendarName, host, stamp, events.ToAsyncEnumerable())
+        IEnumerable<CalendarFeedEvent> events, bool staffLinks = false) =>
+        string.Concat(await CalendarSerializer.Lines(calendarName, host, stamp, staffLinks,
+                events.ToAsyncEnumerable())
             .ToListAsync());
+
+    [Fact]
+    public async Task GIVEN_CustomerFeed_WHEN_Serialize_THEN_UrlIsProfile()
+    {
+        string output = await Serialize("Bookings", Host, Stamp, [Event(Stamp)]);
+
+        Assert.Contains("URL:https://booqr.example/profile\r\n", output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(2026, 12, 30, 12, 0, "2026-12-27T23:00:00.000Z", "2027-01-03T23:00:00.000Z")] // winter
+    [InlineData(2026, 7, 1, 12, 0, "2026-06-28T22:00:00.000Z", "2026-07-05T22:00:00.000Z")] // summer
+    [InlineData(2027, 3, 24, 12, 0, "2027-03-21T23:00:00.000Z", "2027-03-28T22:00:00.000Z")] // DST change week
+    [InlineData(2026, 12, 27, 12, 0, "2026-12-20T23:00:00.000Z", "2026-12-27T23:00:00.000Z")] // Sunday
+    [InlineData(2026, 12, 27, 23, 30,"2026-12-27T23:00:00.000Z", "2027-01-03T23:00:00.000Z")] // Mon 00:30 local
+    public async Task GIVEN_StaffFeed_WHEN_Serialize_THEN_UrlIsPlanWithLocalWeek(
+        int year, int month, int day, int hour, int minute, string from, string to)
+    {
+        var start = new DateTime(year, month, day, hour, minute, 0, DateTimeKind.Utc);
+
+        string folded = await Serialize("Bookings", Host, Stamp, [Event(start, 42)], staffLinks: true);
+
+        // The long URL line is folded at 75 octets; calendar clients unfold it.
+        string output = folded.Replace("\r\n ", "", StringComparison.Ordinal);
+        Assert.Contains($"URL:https://booqr.example/admin/plan/42?from={from}&to={to}\r\n", output,
+            StringComparison.Ordinal);
+    }
 
     [Theory]
     [ApplicationAutoData]
