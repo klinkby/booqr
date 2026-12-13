@@ -103,4 +103,56 @@ public sealed class TenantDataSourceFactoryTests(ServiceProviderFixture serviceP
 
         second.Dispose();
     }
+
+    [Fact]
+    public async Task GIVEN_CacheAtCapacityWithLeasedAndUnleasedEntries_WHEN_NewTenantAcquired_THEN_OnlyUnleasedLruEntryIsEvicted()
+    {
+        using TenantDataSourceFactory sut = new("Host=localhost", "test-master-secret", maxPoolSize: 3, maxEntries: 2);
+        using TenantDataSourceLease leaseA = sut.Acquire(1);
+        NpgsqlDataSource evictedCandidate;
+        using (TenantDataSourceLease leaseB = sut.Acquire(2))
+        {
+            evictedCandidate = leaseB.DataSource;
+        }
+
+        // Cache is full: tenant 1 is leased and must be skipped, so unleased tenant 2 is evicted.
+        using TenantDataSourceLease leaseC = sut.Acquire(3);
+
+        using TenantDataSourceLease againA = sut.Acquire(1);
+        Assert.Same(leaseA.DataSource, againA.DataSource);
+
+        // The evicted data source is disposed.
+        await Assert.ThrowsAsync<ObjectDisposedException>(async () =>
+            _ = await evictedCandidate.OpenConnectionAsync(TestContext.Current.CancellationToken));
+
+        using TenantDataSourceLease againB = sut.Acquire(2);
+        Assert.NotSame(evictedCandidate, againB.DataSource);
+    }
+
+    [Fact]
+    public void GIVEN_LeaseDisposedTwice_WHEN_TenantAtCapacity_THEN_OtherLeaseStillProtectsEntry()
+    {
+        using TenantDataSourceFactory sut = new("Host=localhost", "test-master-secret", maxPoolSize: 3, maxEntries: 1);
+        TenantDataSourceLease first = sut.Acquire(1);
+        using TenantDataSourceLease second = sut.Acquire(1);
+
+        // A second Dispose must not release the lease held by `second`.
+        first.Dispose();
+        first.Dispose();
+
+        using TenantDataSourceLease other = sut.Acquire(2);
+        using TenantDataSourceLease again = sut.Acquire(1);
+        Assert.Same(second.DataSource, again.DataSource);
+    }
+
+    [Fact]
+    public void GIVEN_FactoryDisposed_WHEN_DisposedAgain_THEN_NoOpAndAcquireThrows()
+    {
+        TenantDataSourceFactory sut = new("Host=localhost", "test-master-secret", maxPoolSize: 3, maxEntries: 2);
+
+        sut.Dispose();
+        sut.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => sut.Acquire(1));
+    }
 }

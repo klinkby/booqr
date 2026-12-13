@@ -130,6 +130,31 @@ public sealed class ActivityRepositoryTests(ServiceProviderFixture serviceProvid
 
     [Theory]
     [IntegrationAutoData]
+    public async Task GIVEN_ActivityWithUnknownUser_WHEN_Record_THEN_DbExceptionIsSwallowed(Activity activity)
+    {
+        // Only the user FK may fail here: explicit short values keep the varchar/char limits satisfied.
+        Activity orphan = activity with
+        {
+            UserId = int.MaxValue,
+            RequestId = null,
+            Entity = "entity",
+            Action = "action",
+        };
+        await _transaction.Begin();
+        try
+        {
+            Exception? ex = await Record.ExceptionAsync(() => _sut.Record(orphan, CancellationToken.None));
+
+            Assert.Null(ex);
+        }
+        finally
+        {
+            await _transaction.Rollback();
+        }
+    }
+
+    [Theory]
+    [IntegrationAutoData]
     public async Task GIVEN_ActivityWithNullRequestId_WHEN_Add_THEN_CanBeReadBack(Activity expected, User user)
     {
         long newId;

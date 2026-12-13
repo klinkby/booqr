@@ -52,4 +52,35 @@ public sealed class BookingDetailsRepositoryTests(ServiceProviderFixture service
         Assert.Equal(customer.Email, actual.CustomerEmail);
         Assert.Equal(serviceProvider.TenantAId, actual.TenantId);
     }
+
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_SeededBooking_WHEN_GetById_THEN_ReturnsDetailsForThatBooking(
+        CalendarEvent vacancy, Location location, Service service, User customer, User employee, Booking booking)
+    {
+        BookingDetails? actual;
+        BookingDetails? unknown;
+        await _transaction.Begin();
+        try
+        {
+            int customerId = await _users.Add(customer with { Role = UserRole.Customer });
+            int serviceId = await _services.Add(service);
+            int bookingId = await _bookings.Add(booking with { CustomerId = customerId, ServiceId = serviceId });
+            int employeeId = await _users.Add(employee with { Role = UserRole.Employee });
+            int locationId = await _locations.Add(location);
+            await _calendar.Add(vacancy with { EmployeeId = employeeId, LocationId = locationId, BookingId = bookingId });
+
+            actual = await _sut.GetById(bookingId);
+            unknown = await _sut.GetById(int.MaxValue);
+        }
+        finally
+        {
+            await _transaction.Rollback();
+        }
+
+        Assert.NotNull(actual);
+        Assert.Equal(service.Name, actual.Service);
+        Assert.Equal(serviceProvider.TenantAId, actual.TenantId);
+        Assert.Null(unknown);
+    }
 }

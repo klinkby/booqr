@@ -159,8 +159,8 @@ dotnet test --filter "FullyQualifiedName~TestName"
 # Run by category
 dotnet test --filter Category=Architecture
 
-# Run with code coverage (cobertura format)
-dotnet test --coverage --coverage-output-format cobertura
+# Run with code coverage (cobertura format), excluding generated code like CI does
+dotnet test --coverage --coverage-output-format cobertura --coverage-settings coverage.config
 ```
 
 ## Test Independence

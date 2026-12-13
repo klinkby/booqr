@@ -1,4 +1,6 @@
-﻿namespace Klinkby.Booqr.Application.Tests.Commands;
+﻿using System.Data;
+
+namespace Klinkby.Booqr.Application.Tests.Commands;
 
 public class AddVacancyCommandTests
 {
@@ -221,4 +223,73 @@ public class AddVacancyCommandTests
             e.BookingId == null), It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_NoEmployeeAndFreeSlot_WHEN_Execute_THEN_CreatesForCallerCommitsAndRecordsActivity(int newId)
+    {
+        AddVacancyRequest request = _query with { EmployeeId = null };
+        _repoMock.Setup(x => x.GetRange(request.StartTime, request.EndTime, It.IsAny<IPageQuery>(), true, true,
+                It.IsAny<CancellationToken>()))
+            .Returns(Yield<CalendarEvent>());
+        _repoMock.Setup(x => x.Add(It.IsAny<CalendarEvent>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(newId);
+        var sut = new AddVacancyCommand(_repoMock.Object, _transactionMock.Object, _activityRecorder.Object,
+            NullLogger<AddVacancyCommand>.Instance);
+
+        Result<int> result = await sut.Execute(request, CancellationToken.None);
+
+        Success<int> success = Assert.IsType<Success<int>>(result.Value);
+        Assert.Equal(newId, success.Value);
+        _repoMock.Verify(x => x.Add(It.Is<CalendarEvent>(e => e.EmployeeId == request.AuthenticatedUserId),
+            It.IsAny<CancellationToken>()), Times.Once);
+        _transactionMock.Verify(x => x.Begin(IsolationLevel.RepeatableRead, It.IsAny<CancellationToken>()), Times.Once);
+        _transactionMock.Verify(x => x.Commit(It.IsAny<CancellationToken>()), Times.Once);
+        _transactionMock.Verify(x => x.Rollback(It.IsAny<CancellationToken>()), Times.Never);
+        _activityRecorder.Verify(x => x.Add(
+            It.Is<ActivityQuery<CalendarEvent>>(q => q.UserId == request.AuthenticatedUserId && q.EntityId == newId),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_BookedEventInRange_WHEN_Execute_THEN_ConflictAndRollback(CalendarEvent booked, int bookingId)
+    {
+        booked = booked with
+        {
+            EmployeeId = _query.EmployeeId ?? 0, LocationId = _query.LocationId, BookingId = bookingId,
+            StartTime = _query.StartTime, EndTime = _query.EndTime
+        };
+        _repoMock.Setup(x => x.GetRange(_query.StartTime, _query.EndTime, It.IsAny<IPageQuery>(), true, true,
+                It.IsAny<CancellationToken>()))
+            .Returns(Yield(booked));
+        var sut = new AddVacancyCommand(_repoMock.Object, _transactionMock.Object, _activityRecorder.Object,
+            NullLogger<AddVacancyCommand>.Instance);
+
+        Result<int> result = await sut.Execute(_query, CancellationToken.None);
+
+        Fault fault = Assert.IsType<Fault>(result.Value);
+        Assert.Equal(Problem.Conflict.HttpStatusCode, fault.Problem.HttpStatusCode);
+        _transactionMock.Verify(x => x.Rollback(It.IsAny<CancellationToken>()), Times.Once);
+        _transactionMock.Verify(x => x.Commit(It.IsAny<CancellationToken>()), Times.Never);
+        _repoMock.Verify(x => x.Add(It.IsAny<CalendarEvent>(), It.IsAny<CancellationToken>()), Times.Never);
+        _activityRecorder.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task GIVEN_RepositoryThrows_WHEN_Execute_THEN_RollsBackAndRethrows()
+    {
+        InvalidOperationException failure = new("calendar unavailable");
+        _repoMock.Setup(x => x.GetRange(It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<IPageQuery>(), true, true,
+                It.IsAny<CancellationToken>()))
+            .Throws(failure);
+        var sut = new AddVacancyCommand(_repoMock.Object, _transactionMock.Object, _activityRecorder.Object,
+            NullLogger<AddVacancyCommand>.Instance);
+
+        InvalidOperationException thrown =
+            await Assert.ThrowsAsync<InvalidOperationException>(() => sut.Execute(_query, CancellationToken.None));
+
+        Assert.Same(failure, thrown);
+        _transactionMock.Verify(x => x.Rollback(It.IsAny<CancellationToken>()), Times.Once);
+        _transactionMock.Verify(x => x.Commit(It.IsAny<CancellationToken>()), Times.Never);
+    }
 }

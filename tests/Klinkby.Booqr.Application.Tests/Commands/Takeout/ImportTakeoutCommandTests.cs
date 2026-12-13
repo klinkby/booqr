@@ -617,6 +617,459 @@ public class ImportTakeoutCommandTests
             It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    [Fact]
+    public async Task GIVEN_NullDocument_WHEN_Execute_THEN_ReturnsValidationFaultWithoutBegin()
+    {
+        ImportTakeoutRequest request = new(null!, false)
+        {
+            User = CreateUser(CallerId, UserRole.Admin),
+            TenantId = TestHelpers.CreateTenantContext().TenantId
+        };
+
+        var result = await _sut.Execute(request);
+
+        var fault = Assert.IsType<Fault>(result.Value);
+        Assert.Equal(Problem.ValidationFailed.Type, fault.Problem.Type);
+        _transaction.Verify(x => x.Begin(It.IsAny<IsolationLevel>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_DocumentExceedingMaxEntities_WHEN_Execute_THEN_ReturnsValidationFaultWithoutBegin(
+        DateTime t0)
+    {
+        List<TakeoutUser> users = Enumerable.Range(1, ImportTakeoutCommand.MaxEntities + 1)
+            .Select(i => new TakeoutUser(i, UserRole.Customer, $"u{i}@example.test"))
+            .ToList();
+        TakeoutDocument document = CreateDocument(t0, users: users);
+
+        var result = await _sut.Execute(CreateRequest(document));
+
+        var fault = Assert.IsType<Fault>(result.Value);
+        Assert.Equal(Problem.ValidationFailed.Type, fault.Problem.Type);
+        _transaction.Verify(x => x.Begin(It.IsAny<IsolationLevel>(), It.IsAny<CancellationToken>()), Times.Never);
+        _users.Verify(x => x.Add(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_UserWithBlankEmail_WHEN_Execute_THEN_SkippedAsUnmatchable(DateTime t0)
+    {
+        var noEmail = new TakeoutUser(CustomerSourceId, UserRole.Customer, "   ");
+        TakeoutDocument document = CreateDocument(t0, users: [noEmail]);
+
+        var result = await _sut.Execute(CreateRequest(document));
+
+        var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
+        Assert.Contains(success.Value.Warnings, w =>
+            w.Code == TakeoutWarningCode.UnmatchableUserSkipped && w.SourceId == CustomerSourceId);
+        Assert.Equal(1, success.Value.Users.Skipped);
+        _users.Verify(x => x.Add(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_UserWithUnknownRole_WHEN_Execute_THEN_SkippedWithMissingReference(DateTime t0)
+    {
+        var guest = new TakeoutUser(CustomerSourceId, "Guest", "guest@example.test");
+        TakeoutDocument document = CreateDocument(t0, users: [guest]);
+
+        var result = await _sut.Execute(CreateRequest(document));
+
+        var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
+        Assert.Contains(success.Value.Warnings, w =>
+            w.Code == TakeoutWarningCode.MissingReferenceSkipped && w.SourceId == CustomerSourceId);
+        Assert.Equal(1, success.Value.Users.Skipped);
+        _users.Verify(x => x.Add(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_ExistingLocationWithSameNameIgnoringCaseAndSpace_WHEN_Execute_THEN_MatchedWithoutAdd(
+        DateTime t0,
+        Location existing)
+    {
+        Location stored = existing with { Name = "  main street  " };
+        _locations.Setup(x => x.GetAll(It.IsAny<IPageQuery>(), It.IsAny<CancellationToken>()))
+            .Returns(() => TestHelpers.Yield(stored));
+        var location = new TakeoutLocation(LocationSourceId, "Main Street");
+        TakeoutDocument document = CreateDocument(t0, locations: [location]);
+
+        var result = await _sut.Execute(CreateRequest(document));
+
+        var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
+        Assert.Equal(1, success.Value.Locations.Matched);
+        Assert.Equal(0, success.Value.Locations.Created);
+        Assert.Contains(success.Value.Warnings, w =>
+            w.Code == TakeoutWarningCode.MatchedExistingByNaturalKey && w.Entity == nameof(Location));
+        _locations.Verify(x => x.Add(It.IsAny<Location>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_DuplicateAndUnnamedLocations_WHEN_Execute_THEN_BothSkipped(DateTime t0, int locationId)
+    {
+        const int unnamedLocationSourceId = 300;
+        _locations.Setup(x => x.Add(It.IsAny<Location>(), It.IsAny<CancellationToken>())).ReturnsAsync(locationId);
+        TakeoutDocument document = CreateDocument(t0, locations:
+        [
+            new TakeoutLocation(LocationSourceId, "Main Street"),
+            new TakeoutLocation(LocationSourceId, "Other Street"),
+            new TakeoutLocation(unnamedLocationSourceId, "   ")
+        ]);
+
+        var result = await _sut.Execute(CreateRequest(document));
+
+        var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
+        Assert.Equal(1, success.Value.Locations.Created);
+        Assert.Equal(2, success.Value.Locations.Skipped);
+        Assert.Contains(success.Value.Warnings, w => w.Code == TakeoutWarningCode.DuplicateSourceIdSkipped);
+        Assert.Contains(success.Value.Warnings, w =>
+            w.Code == TakeoutWarningCode.MissingReferenceSkipped && w.Entity == nameof(Location));
+        _locations.Verify(x => x.Add(It.IsAny<Location>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_DuplicateAndInvalidServices_WHEN_Execute_THEN_SkippedWithWarnings(DateTime t0, int serviceId)
+    {
+        const int blankNameServiceSourceId = 301;
+        const int zeroDurationServiceSourceId = 302;
+        _services.Setup(x => x.Add(It.IsAny<Service>(), It.IsAny<CancellationToken>())).ReturnsAsync(serviceId);
+        TakeoutDocument document = CreateDocument(t0, services:
+        [
+            new TakeoutService(ServiceSourceId, "Haircut", SlotLength, []),
+            new TakeoutService(ServiceSourceId, "Massage", SlotLength, []),
+            new TakeoutService(blankNameServiceSourceId, "   ", SlotLength, []),
+            new TakeoutService(zeroDurationServiceSourceId, "Zero", TimeSpan.Zero, [])
+        ]);
+
+        var result = await _sut.Execute(CreateRequest(document));
+
+        var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
+        Assert.Equal(1, success.Value.Services.Created);
+        Assert.Equal(3, success.Value.Services.Skipped);
+        Assert.Contains(success.Value.Warnings, w => w.Code == TakeoutWarningCode.DuplicateSourceIdSkipped);
+        Assert.Equal(2, success.Value.Warnings.Count(w =>
+            w.Code == TakeoutWarningCode.InvalidTimeRangeSkipped && w.Entity == nameof(Service)));
+        _services.Verify(x => x.Add(It.IsAny<Service>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_DocumentWithNullCollections_WHEN_Execute_THEN_ImportsNothingAndCommits(DateTime t0)
+    {
+        // JSON null collections bypass the non-nullable annotations; the import treats them as empty.
+        TakeoutDocument document = new(TakeoutDocument.CurrentSchemaVersion, t0, TenantSlug,
+            TakeoutScope.TenantWorkspace, null!, null!, null!, null!, null!);
+
+        var result = await _sut.Execute(CreateRequest(document));
+
+        var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
+        Assert.Equal(0, success.Value.Users.Created);
+        Assert.Equal(0, success.Value.Calendar.Created);
+        _transaction.Verify(x => x.Commit(It.IsAny<CancellationToken>()), Times.Once);
+        _users.Verify(x => x.Add(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
+        _calendar.Verify(x => x.Add(It.IsAny<CalendarEvent>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_ServiceWithoutEmployeeIds_WHEN_Execute_THEN_CreatedWithoutAssignment(
+        DateTime t0,
+        int serviceId)
+    {
+        _services.Setup(x => x.Add(It.IsAny<Service>(), It.IsAny<CancellationToken>())).ReturnsAsync(serviceId);
+        var service = new TakeoutService(ServiceSourceId, "Haircut", SlotLength, null!);
+        TakeoutDocument document = CreateDocument(t0, services: [service]);
+
+        var result = await _sut.Execute(CreateRequest(document));
+
+        var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
+        Assert.Equal(1, success.Value.Services.Created);
+        _employeeServices.Verify(x => x.Assign(It.IsAny<int>(), It.IsAny<int[]>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_ServiceEmployeeIdsNotStaff_WHEN_Execute_THEN_UnmappedAssignmentsSkipped(
+        DateTime t0,
+        int serviceId,
+        int customerId)
+    {
+        _services.Setup(x => x.Add(It.IsAny<Service>(), It.IsAny<CancellationToken>())).ReturnsAsync(serviceId);
+        _users.Setup(x => x.Add(It.IsAny<User>(), It.IsAny<CancellationToken>())).ReturnsAsync(customerId);
+        var customer = new TakeoutUser(CustomerSourceId, UserRole.Customer, "customer@example.test");
+        var service = new TakeoutService(ServiceSourceId, "Haircut", SlotLength, [CustomerSourceId, 999]);
+        TakeoutDocument document = CreateDocument(t0, users: [customer], services: [service]);
+
+        var result = await _sut.Execute(CreateRequest(document));
+
+        var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
+        Assert.Equal(1, success.Value.Services.Created);
+        Assert.Equal(2, success.Value.Warnings.Count(w =>
+            w.Code == TakeoutWarningCode.MissingReferenceSkipped && w.Entity == nameof(Service)));
+        _employeeServices.Verify(x => x.Assign(It.IsAny<int>(), It.IsAny<int[]>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_DuplicateBookingSourceIds_WHEN_Execute_THEN_SecondSkippedAndOrphanCounted(DateTime t0)
+    {
+        var booking = new TakeoutBooking(BookingSourceId, CustomerSourceId, ServiceSourceId, null);
+        TakeoutDocument document = CreateDocument(t0, bookings: [booking, booking]);
+
+        var result = await _sut.Execute(CreateRequest(document));
+
+        var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
+        Assert.Contains(success.Value.Warnings, w =>
+            w.Code == TakeoutWarningCode.DuplicateSourceIdSkipped && w.Entity == nameof(Booking));
+        Assert.Equal(2, success.Value.Bookings.Skipped);
+        _bookings.Verify(x => x.Add(It.IsAny<Booking>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_DuplicateCalendarSlotSourceIds_WHEN_Execute_THEN_SecondSkipped(
+        DateTime t0,
+        int employeeId,
+        int locationId)
+    {
+        _users.Setup(x => x.Add(It.IsAny<User>(), It.IsAny<CancellationToken>())).ReturnsAsync(employeeId);
+        _locations.Setup(x => x.Add(It.IsAny<Location>(), It.IsAny<CancellationToken>())).ReturnsAsync(locationId);
+        _calendar.Setup(x => x.Add(It.IsAny<CalendarEvent>(), It.IsAny<CancellationToken>())).ReturnsAsync(1);
+        var employee = new TakeoutUser(EmployeeSourceId, UserRole.Employee, "staff@example.test");
+        var location = new TakeoutLocation(LocationSourceId, "Main Street");
+        var first = new TakeoutCalendarSlot(VacancySlotSourceId, EmployeeSourceId, LocationSourceId, null,
+            t0.AddDays(1), t0.AddDays(1).Add(SlotLength));
+        var second = new TakeoutCalendarSlot(VacancySlotSourceId, EmployeeSourceId, LocationSourceId, null,
+            t0.AddDays(2), t0.AddDays(2).Add(SlotLength));
+        TakeoutDocument document = CreateDocument(t0, users: [employee], locations: [location],
+            calendar: [first, second]);
+
+        var result = await _sut.Execute(CreateRequest(document));
+
+        var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
+        Assert.Equal(1, success.Value.Calendar.Created);
+        Assert.Equal(1, success.Value.Calendar.Skipped);
+        Assert.Contains(success.Value.Warnings, w =>
+            w.Code == TakeoutWarningCode.DuplicateSourceIdSkipped && w.Entity == nameof(CalendarEvent));
+        _calendar.Verify(x => x.Add(It.IsAny<CalendarEvent>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_TwoSlotsReferencingSameBooking_WHEN_Execute_THEN_SecondSlotSkipped(
+        DateTime t0,
+        int employeeId,
+        int customerId,
+        int locationId,
+        int serviceId,
+        int bookingId)
+    {
+        SetupBookingDocumentAdds(employeeId, customerId, locationId, serviceId, bookingId);
+        _calendar.Setup(x => x.Add(It.IsAny<CalendarEvent>(), It.IsAny<CancellationToken>())).ReturnsAsync(1);
+        TakeoutCalendarSlot first = new(BookedSlotSourceId, EmployeeSourceId, LocationSourceId, BookingSourceId,
+            t0.AddDays(1), t0.AddDays(1).Add(SlotLength));
+        TakeoutCalendarSlot second = new(VacancySlotSourceId, EmployeeSourceId, LocationSourceId, BookingSourceId,
+            t0.AddDays(2), t0.AddDays(2).Add(SlotLength));
+        TakeoutDocument document = CreateBookingDocument(t0, "staff@example.test", "guest@example.test",
+            [first, second]);
+
+        var result = await _sut.Execute(CreateRequest(document));
+
+        var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
+        Assert.Contains(success.Value.Warnings, w =>
+            w.Code == TakeoutWarningCode.DuplicateSourceIdSkipped && w.Entity == nameof(CalendarEvent));
+        Assert.Equal(1, success.Value.Calendar.Created);
+        _bookings.Verify(x => x.Add(It.IsAny<Booking>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_SlotBookingCustomerNotImported_WHEN_Execute_THEN_SlotAndBookingSkipped(
+        DateTime t0,
+        int employeeId,
+        int locationId,
+        int serviceId)
+    {
+        _users.Setup(x => x.Add(It.IsAny<User>(), It.IsAny<CancellationToken>())).ReturnsAsync(employeeId);
+        _locations.Setup(x => x.Add(It.IsAny<Location>(), It.IsAny<CancellationToken>())).ReturnsAsync(locationId);
+        _services.Setup(x => x.Add(It.IsAny<Service>(), It.IsAny<CancellationToken>())).ReturnsAsync(serviceId);
+        var employee = new TakeoutUser(EmployeeSourceId, UserRole.Employee, "staff@example.test");
+        var location = new TakeoutLocation(LocationSourceId, "Main Street");
+        var service = new TakeoutService(ServiceSourceId, "Haircut", SlotLength, []);
+        // The booking's customer (CustomerSourceId) is not part of the document.
+        var booking = new TakeoutBooking(BookingSourceId, CustomerSourceId, ServiceSourceId, null);
+        var slot = new TakeoutCalendarSlot(BookedSlotSourceId, EmployeeSourceId, LocationSourceId, BookingSourceId,
+            t0.AddDays(1), t0.AddDays(1).Add(SlotLength));
+        TakeoutDocument document = CreateDocument(t0, users: [employee], locations: [location],
+            services: [service], bookings: [booking], calendar: [slot]);
+
+        var result = await _sut.Execute(CreateRequest(document));
+
+        var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
+        Assert.Contains(success.Value.Warnings, w =>
+            w.Code == TakeoutWarningCode.MissingReferenceSkipped && w.Entity == nameof(CalendarEvent));
+        Assert.Equal(1, success.Value.Calendar.Skipped);
+        Assert.Equal(1, success.Value.Bookings.Skipped);
+        _calendar.Verify(x => x.Add(It.IsAny<CalendarEvent>(), It.IsAny<CancellationToken>()), Times.Never);
+        _bookings.Verify(x => x.Add(It.IsAny<Booking>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineAutoData(true)]
+    [InlineAutoData(false)]
+    public async Task GIVEN_IdenticalExistingBookedSlot_WHEN_Execute_THEN_MatchedOnlyIfSameCustomerAndService(
+        bool sameCustomer,
+        DateTime t0,
+        CalendarEvent existing,
+        Booking existingBooking,
+        int employeeId,
+        int locationId,
+        int customerId,
+        int serviceId,
+        int existingBookingId)
+    {
+        _users.Setup(x => x.Add(It.Is<User>(u => u.Role == UserRole.Employee), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(employeeId);
+        _users.Setup(x => x.Add(It.Is<User>(u => u.Role == UserRole.Customer), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(customerId);
+        _locations.Setup(x => x.Add(It.IsAny<Location>(), It.IsAny<CancellationToken>())).ReturnsAsync(locationId);
+        _services.Setup(x => x.Add(It.IsAny<Service>(), It.IsAny<CancellationToken>())).ReturnsAsync(serviceId);
+        DateTime start = t0.AddDays(1);
+        CalendarEvent collision = existing with
+        {
+            EmployeeId = employeeId,
+            LocationId = locationId,
+            BookingId = existingBookingId,
+            StartTime = start,
+            EndTime = start.Add(SlotLength),
+            Deleted = null
+        };
+        _calendar.Setup(x => x.GetAll(It.IsAny<IPageQuery>(), It.IsAny<CancellationToken>()))
+            .Returns(() => TestHelpers.Yield(collision));
+        Booking stored = existingBooking with
+        {
+            CustomerId = sameCustomer ? customerId : customerId + 1,
+            ServiceId = serviceId
+        };
+        _bookings.Setup(x => x.GetById(existingBookingId, It.IsAny<CancellationToken>())).ReturnsAsync(stored);
+        TakeoutCalendarSlot booked = new(BookedSlotSourceId, EmployeeSourceId, LocationSourceId, BookingSourceId,
+            start, start.Add(SlotLength));
+        TakeoutDocument document = CreateBookingDocument(t0, "staff@example.test", "guest@example.test", [booked]);
+
+        var result = await _sut.Execute(CreateRequest(document));
+
+        var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
+        if (sameCustomer)
+        {
+            Assert.Equal(1, success.Value.Calendar.Matched);
+            Assert.Equal(1, success.Value.Bookings.Matched);
+            Assert.Equal(0, success.Value.Calendar.Skipped);
+        }
+        else
+        {
+            Assert.Equal(0, success.Value.Calendar.Matched);
+            Assert.Equal(1, success.Value.Calendar.Skipped);
+            Assert.Equal(1, success.Value.Bookings.Skipped);
+            Assert.Contains(success.Value.Warnings, w => w.Code == TakeoutWarningCode.CalendarOverlapSkipped);
+        }
+
+        _bookings.Verify(x => x.Add(It.IsAny<Booking>(), It.IsAny<CancellationToken>()), Times.Never);
+        _calendar.Verify(x => x.Add(It.IsAny<CalendarEvent>(), It.IsAny<CancellationToken>()), Times.Never);
+        _calendar.Verify(x => x.Update(It.IsAny<CalendarEvent>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_MatchingVacancyUpdateFails_WHEN_Execute_THEN_NewBookingDeletedAndSlotSkipped(
+        DateTime t0,
+        CalendarEvent existing,
+        int employeeId,
+        int locationId,
+        int customerId,
+        int serviceId,
+        int bookingId)
+    {
+        SetupBookingDocumentAdds(employeeId, customerId, locationId, serviceId, bookingId);
+        DateTime start = t0.AddDays(1);
+        CalendarEvent vacancy = existing with
+        {
+            EmployeeId = employeeId,
+            LocationId = locationId,
+            BookingId = null,
+            StartTime = start,
+            EndTime = start.Add(SlotLength),
+            Deleted = null
+        };
+        _calendar.Setup(x => x.GetAll(It.IsAny<IPageQuery>(), It.IsAny<CancellationToken>()))
+            .Returns(() => TestHelpers.Yield(vacancy));
+        _calendar.Setup(x => x.Update(It.IsAny<CalendarEvent>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _bookings.Setup(x => x.Delete(bookingId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        TakeoutCalendarSlot booked = new(BookedSlotSourceId, EmployeeSourceId, LocationSourceId, BookingSourceId,
+            start, start.Add(SlotLength));
+        TakeoutDocument document = CreateBookingDocument(t0, "staff@example.test", "guest@example.test", [booked]);
+
+        var result = await _sut.Execute(CreateRequest(document));
+
+        var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
+        Assert.Equal(0, success.Value.Bookings.Created);
+        Assert.Equal(1, success.Value.Bookings.Skipped);
+        Assert.Equal(1, success.Value.Calendar.Skipped);
+        Assert.Equal(0, success.Value.Calendar.Matched);
+        Assert.Contains(success.Value.Warnings, w => w.Code == TakeoutWarningCode.CalendarOverlapSkipped);
+        _bookings.Verify(x => x.Delete(bookingId, It.IsAny<CancellationToken>()), Times.Once);
+        _calendar.Verify(x => x.Add(It.IsAny<CalendarEvent>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_SlotsWithUnspecifiedAndLocalKinds_WHEN_Execute_THEN_TimesNormalizedToUtc(
+        DateTime t0,
+        int employeeId,
+        int locationId)
+    {
+        _users.Setup(x => x.Add(It.IsAny<User>(), It.IsAny<CancellationToken>())).ReturnsAsync(employeeId);
+        _locations.Setup(x => x.Add(It.IsAny<Location>(), It.IsAny<CancellationToken>())).ReturnsAsync(locationId);
+        _calendar.Setup(x => x.Add(It.IsAny<CalendarEvent>(), It.IsAny<CancellationToken>())).ReturnsAsync(1);
+        var employee = new TakeoutUser(EmployeeSourceId, UserRole.Employee, "staff@example.test");
+        var location = new TakeoutLocation(LocationSourceId, "Main Street");
+        DateTime unspecifiedStart = DateTime.SpecifyKind(t0.AddDays(1), DateTimeKind.Unspecified);
+        DateTime localStart = DateTime.SpecifyKind(t0.AddDays(2), DateTimeKind.Local);
+        var unspecified = new TakeoutCalendarSlot(VacancySlotSourceId, EmployeeSourceId, LocationSourceId, null,
+            unspecifiedStart, unspecifiedStart.Add(SlotLength));
+        var local = new TakeoutCalendarSlot(BookedSlotSourceId, EmployeeSourceId, LocationSourceId, null,
+            localStart, localStart.Add(SlotLength));
+        DateTime expectedUnspecified = DateTime.SpecifyKind(unspecifiedStart, DateTimeKind.Utc);
+        DateTime expectedLocal = localStart.ToUniversalTime();
+        TakeoutDocument document = CreateDocument(t0, users: [employee], locations: [location],
+            calendar: [unspecified, local]);
+
+        var result = await _sut.Execute(CreateRequest(document));
+
+        Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
+        _calendar.Verify(x => x.Add(
+            It.Is<CalendarEvent>(e => e.StartTime == expectedUnspecified && e.StartTime.Kind == DateTimeKind.Utc),
+            It.IsAny<CancellationToken>()), Times.Once);
+        _calendar.Verify(x => x.Add(
+            It.Is<CalendarEvent>(e => e.StartTime == expectedLocal && e.StartTime.Kind == DateTimeKind.Utc),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    private void SetupBookingDocumentAdds(int employeeId, int customerId, int locationId, int serviceId, int bookingId)
+    {
+        _users.Setup(x => x.Add(It.Is<User>(u => u.Role == UserRole.Employee), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(employeeId);
+        _users.Setup(x => x.Add(It.Is<User>(u => u.Role == UserRole.Customer), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(customerId);
+        _locations.Setup(x => x.Add(It.IsAny<Location>(), It.IsAny<CancellationToken>())).ReturnsAsync(locationId);
+        _services.Setup(x => x.Add(It.IsAny<Service>(), It.IsAny<CancellationToken>())).ReturnsAsync(serviceId);
+        _bookings.Setup(x => x.Add(It.IsAny<Booking>(), It.IsAny<CancellationToken>())).ReturnsAsync(bookingId);
+    }
+
     private void SetupAdminEmployeeCustomerAdds(int adminId, int employeeId, int customerId)
     {
         _users.Setup(x => x.Add(It.Is<User>(u => u.Email == MailOf("admin")), It.IsAny<CancellationToken>()))

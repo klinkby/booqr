@@ -1,0 +1,6 @@
+# Generated code is also excluded at collection time (coverage.config); this is the upload-side backstop.
+ignore:
+  - "**/*.Designer.cs"
+  - "**/*.g.cs"
+  - "**/obj/**"
+  - "tests/**"

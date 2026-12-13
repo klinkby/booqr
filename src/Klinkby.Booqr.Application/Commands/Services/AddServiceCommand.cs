@@ -26,19 +26,14 @@ public sealed class AddServiceCommand(
         await transaction.Begin(cancellation);
         try
         {
-            Result<int> result = await base.Execute(query, cancellation);
-            if (result is not Success<int> success)
-            {
-                await transaction.Rollback(cancellation);
-                return result;
-            }
-
+            var newId = await AddItem(query, cancellation);
             if (query.Employees != null)
             {
-                await employeeServiceRepository.Assign(success.Value, query.Employees, cancellation);
+                await employeeServiceRepository.Assign(newId, query.Employees, cancellation);
             }
+
             await transaction.Commit(cancellation);
-            return result;
+            return newId;
         }
         catch
         {

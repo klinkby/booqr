@@ -25,7 +25,17 @@ public abstract partial class AddCommand<TRequest, TItem>(
     /// <param name="query">The authenticated request containing the data to add.</param>
     /// <param name="cancellation">A token to monitor for cancellation requests.</param>
     /// <returns>A task that represents the asynchronous operation, containing the ID of the newly created entity.</returns>
-    public virtual async Task<Result<int>> Execute(TRequest query, CancellationToken cancellation = default)
+    public virtual async Task<Result<int>> Execute(TRequest query, CancellationToken cancellation = default) =>
+        await AddItem(query, cancellation);
+
+    /// <summary>
+    /// Persists the mapped entity and records the activity. Adding never faults, so derived commands
+    /// that compose further work can use the new id directly instead of unwrapping a <see cref="Result{T}" />.
+    /// </summary>
+    /// <param name="query">The authenticated request containing the data to add.</param>
+    /// <param name="cancellation">A token to monitor for cancellation requests.</param>
+    /// <returns>The ID of the newly created entity.</returns>
+    protected async Task<int> AddItem(TRequest query, CancellationToken cancellation)
     {
         ArgumentNullException.ThrowIfNull(query);
 

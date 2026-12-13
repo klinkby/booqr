@@ -53,6 +53,68 @@ public class ServiceCommandsTests
 
     [Theory]
     [ApplicationAutoData]
+    public async Task GIVEN_RepositoryThrows_WHEN_AddService_THEN_RollsBackAndRethrows(
+        Service service,
+        ClaimsPrincipal user)
+    {
+        InvalidOperationException failure = new("insert failed");
+        _mockServiceRepo.Setup(x => x.Add(It.IsAny<Service>(), It.IsAny<CancellationToken>())).ThrowsAsync(failure);
+        var mockTransaction = new Mock<ITransaction>();
+        AddServiceCommand command = new(_mockServiceRepo.Object, _mockEmpSvcRepo.Object, mockTransaction.Object, _activityRecorder.Object, NullLogger<AddServiceCommand>.Instance);
+        AddServiceRequest request = new(service.Name, service.Duration, service.Employees) { User = user };
+
+        InvalidOperationException thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => command.Execute(request));
+
+        Assert.Same(failure, thrown);
+        mockTransaction.Verify(x => x.Rollback(It.IsAny<CancellationToken>()), Times.Once);
+        mockTransaction.Verify(x => x.Commit(It.IsAny<CancellationToken>()), Times.Never);
+        _mockEmpSvcRepo.Verify(x => x.Assign(It.IsAny<int>(), It.IsAny<int[]>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_StaleService_WHEN_UpdateService_THEN_MidAirCollisionAndRollback(
+        Service service,
+        ClaimsPrincipal user)
+    {
+        _mockServiceRepo.Setup(x => x.Update(It.IsAny<Service>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        var mockTransaction = new Mock<ITransaction>();
+        UpdateServiceCommand command = new(_mockServiceRepo.Object, _mockEmpSvcRepo.Object, mockTransaction.Object, _mockEtag.Object, _activityRecorder.Object,
+            NullLogger<UpdateServiceCommand>.Instance);
+        UpdateServiceRequest request = new(ExpectedId, service.Name, service.Duration, service.Employees) { User = user };
+
+        Result<bool> result = await command.Execute(request);
+
+        Fault fault = Assert.IsType<Fault>(result.Value);
+        Assert.Equal(Problem.MidAirCollision.HttpStatusCode, fault.Problem.HttpStatusCode);
+        mockTransaction.Verify(x => x.Rollback(It.IsAny<CancellationToken>()), Times.Once);
+        mockTransaction.Verify(x => x.Commit(It.IsAny<CancellationToken>()), Times.Never);
+        _mockEmpSvcRepo.Verify(x => x.Assign(It.IsAny<int>(), It.IsAny<int[]>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
+    public async Task GIVEN_AssignThrows_WHEN_UpdateService_THEN_RollsBackAndRethrows(
+        Service service,
+        ClaimsPrincipal user)
+    {
+        InvalidOperationException failure = new("assign failed");
+        _mockServiceRepo.Setup(x => x.Update(It.IsAny<Service>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _mockEmpSvcRepo.Setup(x => x.Assign(It.IsAny<int>(), It.IsAny<int[]>(), It.IsAny<CancellationToken>())).ThrowsAsync(failure);
+        var mockTransaction = new Mock<ITransaction>();
+        UpdateServiceCommand command = new(_mockServiceRepo.Object, _mockEmpSvcRepo.Object, mockTransaction.Object, _mockEtag.Object, _activityRecorder.Object,
+            NullLogger<UpdateServiceCommand>.Instance);
+        UpdateServiceRequest request = new(ExpectedId, service.Name, service.Duration, service.Employees) { User = user };
+
+        InvalidOperationException thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => command.Execute(request));
+
+        Assert.Same(failure, thrown);
+        mockTransaction.Verify(x => x.Rollback(It.IsAny<CancellationToken>()), Times.Once);
+        mockTransaction.Verify(x => x.Commit(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [ApplicationAutoData]
     public async Task GIVEN_GetByIdRequest_WHEN_Execute_THEN_ServiceIsReturnedFromRepository(
         Service service)
     {
