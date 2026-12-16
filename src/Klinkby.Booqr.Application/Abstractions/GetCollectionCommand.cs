@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Application.Abstractions;
+namespace Klinkby.Booqr.Application.Abstractions;
 
 /// <summary>
 /// Abstract base class for commands that retrieve a collection of entities from the repository with pagination support.

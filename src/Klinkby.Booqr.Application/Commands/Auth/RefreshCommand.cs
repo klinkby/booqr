@@ -11,13 +11,16 @@ public sealed class RefreshCommand(
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        if (string.IsNullOrEmpty(query.RefreshToken)) return Problem.Unauthorized;
+        if (string.IsNullOrEmpty(query.RefreshToken))
+            return Problem.Unauthorized;
 
         var token = await oauth.GetValidRefreshToken(query.RefreshToken, cancellation);
-        if (token is null) return Problem.Unauthorized;
+        if (token is null)
+            return Problem.Unauthorized;
 
         User? user = await userRepository.GetById(token.Value.UserId, cancellation);
-        if (user is null) return Problem.Unauthorized;
+        if (user is null)
+            return Problem.Unauthorized;
 
         await transaction.Begin(cancellation);
         try

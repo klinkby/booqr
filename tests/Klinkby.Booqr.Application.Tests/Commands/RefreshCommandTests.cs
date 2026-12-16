@@ -33,7 +33,7 @@ public class RefreshCommandTests
     [InlineData("")]
     public async Task GIVEN_EmptyRefreshToken_WHEN_Execute_THEN_ReturnsUnauthorized(string? refreshToken)
     {
-        var request = new RefreshRequest  { RefreshToken = refreshToken };
+        var request = new RefreshRequest { RefreshToken = refreshToken };
 
         var result = await _command.Execute(request);
 

@@ -32,7 +32,8 @@ public class GetCalendarFeedLinkCommandTests
 
     private static GetCalendarFeedLinkRequest OwnerRequest(int id) => new(id)
     {
-        User = CreateUser(id, UserRole.Customer), Authority = Authority
+        User = CreateUser(id, UserRole.Customer),
+        Authority = Authority
     };
 
     [Theory]
@@ -65,7 +66,8 @@ public class GetCalendarFeedLinkCommandTests
     {
         var request = new GetCalendarFeedLinkRequest(99)
         {
-            User = CreateUser(42, role), Authority = Authority
+            User = CreateUser(42, role),
+            Authority = Authority
         };
 
         Result<CalendarFeedLink> result = await CreateSut(365).Execute(request);

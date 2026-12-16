@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Tests;
+namespace Klinkby.Booqr.Tests;
 
 [Collection(nameof(ArchitectureTestFixture))]
 public class CoreTests(ArchitectureTestFixture fixture)

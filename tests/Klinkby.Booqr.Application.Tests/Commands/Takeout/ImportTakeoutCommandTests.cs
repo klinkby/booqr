@@ -1,5 +1,5 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Data;
+using System.Diagnostics.CodeAnalysis;
 using Klinkby.Booqr.Application.Commands.Takeout;
 
 namespace Klinkby.Booqr.Application.Tests.Commands.Takeout;

@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Core.Exceptions;
+namespace Klinkby.Booqr.Core.Exceptions;
 
 /// <summary>
 ///     Serves as the base class for all application-specific exceptions in the Booqr system.

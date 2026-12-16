@@ -91,18 +91,30 @@ public class ExportTakeoutCommandTests
         pastBooking = pastBooking with { Id = 2, CustomerId = 11, ServiceId = 1 };
         upcomingSlot = upcomingSlot with
         {
-            Id = 1, EmployeeId = 10, LocationId = 1, BookingId = 1,
-            StartTime = t0.AddHours(1), EndTime = t0.AddHours(2)
+            Id = 1,
+            EmployeeId = 10,
+            LocationId = 1,
+            BookingId = 1,
+            StartTime = t0.AddHours(1),
+            EndTime = t0.AddHours(2)
         };
         pastSlot = pastSlot with
         {
-            Id = 2, EmployeeId = 10, LocationId = 1, BookingId = 2,
-            StartTime = t0.AddHours(-2), EndTime = t0
+            Id = 2,
+            EmployeeId = 10,
+            LocationId = 1,
+            BookingId = 2,
+            StartTime = t0.AddHours(-2),
+            EndTime = t0
         };
         openSlot = openSlot with
         {
-            Id = 3, EmployeeId = 10, LocationId = 1, BookingId = null,
-            StartTime = t0.AddHours(3), EndTime = t0.AddHours(4)
+            Id = 3,
+            EmployeeId = 10,
+            LocationId = 1,
+            BookingId = null,
+            StartTime = t0.AddHours(3),
+            EndTime = t0.AddHours(4)
         };
 
         _users.Setup(x => x.GetById(AdminCallerId, It.IsAny<CancellationToken>())).ReturnsAsync(admin);
@@ -242,18 +254,30 @@ public class ExportTakeoutCommandTests
         otherBooking = otherBooking with { Id = 3, CustomerId = 12, ServiceId = 2 };
         subjectPastSlot = subjectPastSlot with
         {
-            Id = 1, EmployeeId = 10, LocationId = 1, BookingId = 1,
-            StartTime = t0.AddDays(-2), EndTime = t0.AddDays(-2).AddHours(1)
+            Id = 1,
+            EmployeeId = 10,
+            LocationId = 1,
+            BookingId = 1,
+            StartTime = t0.AddDays(-2),
+            EndTime = t0.AddDays(-2).AddHours(1)
         };
         subjectUpcomingSlot = subjectUpcomingSlot with
         {
-            Id = 2, EmployeeId = 10, LocationId = 1, BookingId = 2,
-            StartTime = t0.AddHours(1), EndTime = t0.AddHours(2)
+            Id = 2,
+            EmployeeId = 10,
+            LocationId = 1,
+            BookingId = 2,
+            StartTime = t0.AddHours(1),
+            EndTime = t0.AddHours(2)
         };
         otherSlot = otherSlot with
         {
-            Id = 3, EmployeeId = 10, LocationId = 2, BookingId = 3,
-            StartTime = t0.AddHours(3), EndTime = t0.AddHours(4)
+            Id = 3,
+            EmployeeId = 10,
+            LocationId = 2,
+            BookingId = 3,
+            StartTime = t0.AddHours(3),
+            EndTime = t0.AddHours(4)
         };
 
         _users.Setup(x => x.GetById(subject.Id, It.IsAny<CancellationToken>())).ReturnsAsync(subject);

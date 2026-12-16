@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Microsoft.Extensions.Primitives;
 
 namespace Klinkby.Booqr.Api.Filters;
@@ -24,7 +24,8 @@ internal sealed class RequestMetadataEndPointFilter : IEndpointFilter
 
         Timestamped? timestamped = response as Timestamped
                                    ?? ((response as INestedHttpResult)?.Result as IValueHttpResult)?.Value as Timestamped;
-        if (timestamped is null) return response;
+        if (timestamped is null)
+            return response;
         return TrySetETagResponse(httpContext.Response, timestamped, version) ? null : response;
     }
 

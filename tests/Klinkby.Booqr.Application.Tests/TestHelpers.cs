@@ -1,4 +1,4 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using Klinkby.Booqr.Core;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;

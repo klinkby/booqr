@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Core;
+namespace Klinkby.Booqr.Core;
 
 /// <summary>
 ///     Represents pagination parameters for querying collections of data.

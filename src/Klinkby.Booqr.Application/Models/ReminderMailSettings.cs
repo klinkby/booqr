@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Application.Models;
+namespace Klinkby.Booqr.Application.Models;
 
 /// <summary>
 /// Represents the configuration settings for reminder email scheduling.

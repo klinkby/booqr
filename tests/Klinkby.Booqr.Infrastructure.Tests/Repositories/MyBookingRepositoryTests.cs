@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Infrastructure.Tests.Repositories;
+namespace Klinkby.Booqr.Infrastructure.Tests.Repositories;
 
 [Collection(nameof(ServiceProviderFixture))]
 public class MyBookingRepositoryTests(ServiceProviderFixture serviceProvider)
@@ -73,11 +73,15 @@ public class MyBookingRepositoryTests(ServiceProviderFixture serviceProvider)
             var locationId = await _location.Add(location);
             await _calendar.Add(vacancy1 with
             {
-                EmployeeId = employeeId, LocationId = locationId, BookingId = withNotesId
+                EmployeeId = employeeId,
+                LocationId = locationId,
+                BookingId = withNotesId
             });
             await _calendar.Add(vacancy2 with
             {
-                EmployeeId = employeeId, LocationId = locationId, BookingId = withoutNotesId,
+                EmployeeId = employeeId,
+                LocationId = locationId,
+                BookingId = withoutNotesId,
                 StartTime = vacancy1.EndTime,
                 EndTime = vacancy1.EndTime + (vacancy1.EndTime - vacancy1.StartTime)
             });

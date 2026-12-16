@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Core;
+namespace Klinkby.Booqr.Core;
 
 /// <summary>
 ///     Represents the details of a booking, aggregating information from multiple entities.

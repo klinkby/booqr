@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using Klinkby.Booqr.Core;
 using Microsoft.Extensions.Logging;
 using Activity = Klinkby.Booqr.Core.Activity;
@@ -19,7 +19,7 @@ internal sealed partial class ActivityRepository(
     private const string TableName = "activities";
 
     public async IAsyncEnumerable<Activity> GetRange(DateTime fromTime, DateTime toTime, IPageQuery pageQuery,
-        [EnumeratorCancellation]CancellationToken cancellation = default)
+        [EnumeratorCancellation] CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         IAsyncEnumerable<Activity> query = connection.QueryUnbufferedAsync<Activity>(

@@ -6,7 +6,8 @@ namespace Klinkby.Booqr.Core;
 /// <summary>
 ///    Represents an entity that includes a modification timestamp for tracking the last update time.
 /// </summary>
-public record Timestamped {
+public record Timestamped
+{
     /// <summary>
     ///     Gets or initializes the date and time when the entity was last modified.
     /// </summary>

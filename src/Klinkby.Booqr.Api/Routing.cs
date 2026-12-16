@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Net.Mime;
 using Klinkby.Booqr.Application.Commands.CalendarFeeds;
 using Klinkby.Booqr.Application.Commands.Employees;

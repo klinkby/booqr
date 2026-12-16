@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using Klinkby.Booqr.Infrastructure.Models;
 using Microsoft.Extensions.Options;
 

@@ -64,7 +64,9 @@ public sealed class TakeoutIntegrationTests(ServiceProviderFixture serviceProvid
             {
                 employeeId = await _users.Add(employee with
                 {
-                    Email = employeeEmail, Role = UserRole.Employee, PasswordHash = passwordHash
+                    Email = employeeEmail,
+                    Role = UserRole.Employee,
+                    PasswordHash = passwordHash
                 });
                 customerId = await _users.Add(customer with { Email = customerEmail, Role = UserRole.Customer });
                 locationId = await _locations.Add(location);
@@ -72,7 +74,9 @@ public sealed class TakeoutIntegrationTests(ServiceProviderFixture serviceProvid
                 await _employeeServices.Assign(serviceId, [employeeId]);
                 bookingId = await _bookings.Add(booking with
                 {
-                    CustomerId = customerId, ServiceId = serviceId, Notes = notes
+                    CustomerId = customerId,
+                    ServiceId = serviceId,
+                    Notes = notes
                 });
                 bookedSlotId = await _calendar.Add(new CalendarEvent(employeeId, locationId, bookingId,
                     t0.AddDays(1), t0.AddDays(1).AddHours(1)));

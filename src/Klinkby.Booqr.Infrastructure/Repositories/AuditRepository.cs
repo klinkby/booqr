@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Infrastructure.Repositories;
+namespace Klinkby.Booqr.Infrastructure.Repositories;
 
 /// <summary>
 ///     Represents an abstract base repository that encapsulates common data access functionality for entities.

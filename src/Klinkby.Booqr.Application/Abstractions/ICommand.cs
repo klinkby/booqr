@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Application.Abstractions;
+namespace Klinkby.Booqr.Application.Abstractions;
 
 /// <summary>
 /// Represents a command that executes an operation based on a query and returns a response.

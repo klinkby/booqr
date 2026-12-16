@@ -1,5 +1,5 @@
-﻿using System.Text;
 using System.Diagnostics.CodeAnalysis;
+using System.Text;
 using System.Text.Json.Serialization;
 using Klinkby.Booqr.Core;
 using BCryptNet = BCrypt.Net.BCrypt;
@@ -7,8 +7,8 @@ using BCryptNet = BCrypt.Net.BCrypt;
 namespace Klinkby.Booqr.Application.Commands.Auth;
 
 public sealed record LoginRequest(
-    [Required] [StringLength(0xff)] [property: JsonConverter(typeof(EmailJsonConverter))] string Email,
-    [Required] [StringLength(0xff)] string Password) : RefreshTokenDto
+    [Required][StringLength(0xff)][property: JsonConverter(typeof(EmailJsonConverter))] string Email,
+    [Required][StringLength(0xff)] string Password) : RefreshTokenDto
 {
     // Redacts secrets from the compiler-generated ToString().
     protected override bool PrintMembers(StringBuilder builder)

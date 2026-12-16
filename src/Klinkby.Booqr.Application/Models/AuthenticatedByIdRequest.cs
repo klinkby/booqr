@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Application.Models;
+namespace Klinkby.Booqr.Application.Models;
 
 /// <summary>
 ///     Represents an authenticated request for a single integer id.

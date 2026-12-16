@@ -1,4 +1,4 @@
-﻿using Klinkby.Booqr.Application.Util;
+using Klinkby.Booqr.Application.Util;
 
 namespace Klinkby.Booqr.Application.Tests;
 

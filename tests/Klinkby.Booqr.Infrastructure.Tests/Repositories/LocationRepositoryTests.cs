@@ -28,12 +28,12 @@ public sealed class LocationRepositoryTests(ServiceProviderFixture serviceProvid
 
         Assert.InRange(newId, 1, int.MaxValue);
         Assert.Equal(expected with
-            {
-                Id = actual!.Id,
-                Created = actual.Created,
-                Modified = actual.Modified,
-                Version = actual.Version
-            },
+        {
+            Id = actual!.Id,
+            Created = actual.Created,
+            Modified = actual.Modified,
+            Version = actual.Version
+        },
             actual);
     }
 

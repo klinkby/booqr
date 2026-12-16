@@ -14,7 +14,11 @@ public class GetUserCollectionCommandTests
         // Arrange
         var request = new GetUserCollectionRequest
         {
-            Start = 5, Num = 10, K = "k", Role = UserRole.Customer, Id = ids,
+            Start = 5,
+            Num = 10,
+            K = "k",
+            Role = UserRole.Customer,
+            Id = ids,
             User = CreateUser(1, UserRole.Employee)
         };
         User[] expected =

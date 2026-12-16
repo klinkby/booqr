@@ -1,6 +1,6 @@
 using System.Reflection;
-using System.Text;
 using System.Runtime.CompilerServices;
+using System.Text;
 using Assembly = System.Reflection.Assembly;
 
 namespace Klinkby.Booqr.Tests;

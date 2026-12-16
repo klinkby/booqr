@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Application.Abstractions;
+namespace Klinkby.Booqr.Application.Abstractions;
 
 /// <summary>
 /// Provides metadata about an HTTP request, including versioning and tracing information.

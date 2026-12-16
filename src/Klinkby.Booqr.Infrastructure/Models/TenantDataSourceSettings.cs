@@ -1,5 +1,5 @@
-using System.Text;
 using System.ComponentModel.DataAnnotations;
+using System.Text;
 using Microsoft.Extensions.Options;
 
 namespace Klinkby.Booqr.Infrastructure.Models;

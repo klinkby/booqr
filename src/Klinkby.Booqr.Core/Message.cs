@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Core;
+namespace Klinkby.Booqr.Core;
 
 /// <summary>
 ///     Represents an email message with recipient, subject, and body content.
@@ -17,5 +17,5 @@ public sealed record Message(Guid Id, string To, string Subject, string Body)
     /// <param name="body">The body content of the email.</param>
     /// <returns>A new <see cref="Message"/> instance with a generated <see cref="Guid"/>.</returns>
     public static Message From(string to, string subject, string body)
-     =>  new(Guid.NewGuid(), to, subject, body);
+     => new(Guid.NewGuid(), to, subject, body);
 }

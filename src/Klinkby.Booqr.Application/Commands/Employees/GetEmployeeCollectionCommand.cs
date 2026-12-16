@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Application.Commands.Employees;
+namespace Klinkby.Booqr.Application.Commands.Employees;
 
 public sealed class GetEmployeeCollectionCommand(
     IUserRepository users)

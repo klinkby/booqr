@@ -1,4 +1,4 @@
-﻿using System.Runtime.CompilerServices;
+using System.Runtime.CompilerServices;
 
 namespace Klinkby.Booqr.Application.Util;
 
@@ -8,8 +8,8 @@ internal static class EventExtensions
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool StartIntersects<TEvent1, TEvent2>(this TEvent1 current, TEvent2 other)
-        where TEvent1: notnull, IEvent
-        where TEvent2: notnull, IEvent =>
+        where TEvent1 : notnull, IEvent
+        where TEvent2 : notnull, IEvent =>
         current.StartTime <= other.EndTime.AddTicks(MarginTicks) &&
         current.EndTime.AddTicks(MarginTicks) >= other.EndTime;
 
@@ -28,12 +28,13 @@ internal static class EventExtensions
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool CompletelyWithin<TEvent1, TEvent2>(this TEvent1 current, TEvent2 other)
-        where TEvent1: notnull, IEvent
-        where TEvent2: notnull, IEvent =>
+        where TEvent1 : notnull, IEvent
+        where TEvent2 : notnull, IEvent =>
         current.StartTime >= other.StartTime.AddTicks(-MarginTicks) &&
         current.EndTime <= other.EndTime.AddTicks(MarginTicks);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool Equalsish(this DateTime current, DateTime other) =>
         current <= other.AddTicks(MarginTicks) &&
-        current.AddTicks(MarginTicks) >= other;}
+        current.AddTicks(MarginTicks) >= other;
+}

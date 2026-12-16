@@ -33,7 +33,7 @@ internal sealed partial class UserRepository(IConnectionProvider connectionProvi
 
         await foreach (User user in result.WithCancellation(cancellation))
         {
-           yield return user;
+            yield return user;
         }
     }
 

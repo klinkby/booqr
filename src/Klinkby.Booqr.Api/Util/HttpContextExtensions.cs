@@ -1,4 +1,4 @@
-﻿using Klinkby.Booqr.Api.Models;
+using Klinkby.Booqr.Api.Models;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;

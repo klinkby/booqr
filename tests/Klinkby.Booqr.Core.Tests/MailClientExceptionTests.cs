@@ -1,5 +1,5 @@
-﻿using Klinkby.Booqr.Core.Exceptions;
 using AutoFixture.Xunit3;
+using Klinkby.Booqr.Core.Exceptions;
 
 namespace Klinkby.Booqr.Tests;
 

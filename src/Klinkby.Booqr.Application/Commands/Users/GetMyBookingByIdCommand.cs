@@ -1,4 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
+using System.Diagnostics.CodeAnalysis;
 namespace Klinkby.Booqr.Application.Commands.Users;
 
 public sealed record GetMyBookingByIdRequest(
@@ -25,7 +25,7 @@ public sealed partial class GetMyBookingByIdCommand(
         MyBooking? myBooking = await myBookingRepository.GetById(query.BookingId, cancellation);
 
         if (myBooking is null)
-            return Problem.NotFound with { Detail = Localized.Format(StringResources.BookingNotFound, query.BookingId)};
+            return Problem.NotFound with { Detail = Localized.Format(StringResources.BookingNotFound, query.BookingId) };
 
         if (!query.IsStaffOrOwner(myBooking.CustomerId))
         {

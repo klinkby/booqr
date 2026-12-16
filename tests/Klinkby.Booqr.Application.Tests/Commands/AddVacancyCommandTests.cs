@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 
 namespace Klinkby.Booqr.Application.Tests.Commands;
 
@@ -59,8 +59,12 @@ public class AddVacancyCommandTests
         // Arrange - existing slot at location 2 ends exactly when the request starts
         adjacent = adjacent with
         {
-            Id = 501, EmployeeId = _query.EmployeeId ?? 0, LocationId = 2, BookingId = null,
-            StartTime = _query.StartTime.AddHours(-1), EndTime = _query.StartTime
+            Id = 501,
+            EmployeeId = _query.EmployeeId ?? 0,
+            LocationId = 2,
+            BookingId = null,
+            StartTime = _query.StartTime.AddHours(-1),
+            EndTime = _query.StartTime
         };
         List<CalendarEvent> events = [adjacent];
         _repoMock.Setup(x => x.Add(It.IsAny<CalendarEvent>(), It.IsAny<CancellationToken>()))
@@ -256,8 +260,11 @@ public class AddVacancyCommandTests
     {
         booked = booked with
         {
-            EmployeeId = _query.EmployeeId ?? 0, LocationId = _query.LocationId, BookingId = bookingId,
-            StartTime = _query.StartTime, EndTime = _query.EndTime
+            EmployeeId = _query.EmployeeId ?? 0,
+            LocationId = _query.LocationId,
+            BookingId = bookingId,
+            StartTime = _query.StartTime,
+            EndTime = _query.EndTime
         };
         _repoMock.Setup(x => x.GetRange(_query.StartTime, _query.EndTime, It.IsAny<IPageQuery>(), true, true,
                 It.IsAny<CancellationToken>()))

@@ -1,12 +1,12 @@
 using System.Data.Common;
 using AutoFixture;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Dapper;
 using Klinkby.Booqr.Core;
 using Klinkby.Booqr.Infrastructure.Models;
 using Klinkby.Booqr.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Testcontainers.PostgreSql;
 

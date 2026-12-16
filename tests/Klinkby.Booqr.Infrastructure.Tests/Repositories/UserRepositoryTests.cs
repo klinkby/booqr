@@ -32,12 +32,12 @@ public sealed class UserRepositoryTests(ServiceProviderFixture serviceProvider)
 
         Assert.InRange(newId, 1, int.MaxValue);
         Assert.Equal(expected with
-            {
-                Id = actual1!.Id,
-                Created = actual1.Created,
-                Modified = actual1.Modified,
-                Version = actual1.Version
-            },
+        {
+            Id = actual1!.Id,
+            Created = actual1.Created,
+            Modified = actual1.Modified,
+            Version = actual1.Version
+        },
             actual1);
         Assert.Equal(actual1.Id, actual2!.Id);
         Assert.Equal(name, actual2.Name);

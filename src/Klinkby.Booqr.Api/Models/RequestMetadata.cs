@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Api.Models;
+namespace Klinkby.Booqr.Api.Models;
 
 internal sealed class RequestMetadata : IRequestMetadata
 {

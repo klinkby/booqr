@@ -10,7 +10,7 @@ internal sealed partial class RefreshTokenRepository(IConnectionProvider connect
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         return await connection.QuerySingleOrDefaultAsync<RefreshToken>(
             $"SELECT hash,{CommaSeparated} FROM {TableName} WHERE hash=@Hash",
-            new { Hash = hash});
+            new { Hash = hash });
 
     }
 
@@ -35,7 +35,7 @@ internal sealed partial class RefreshTokenRepository(IConnectionProvider connect
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         return await connection.ExecuteAsync(
             $"UPDATE {TableName} SET revoked=@Timestamp WHERE family=@Family AND revoked IS NULL AND replacedby IS NULL",
-            new { Family=family, Timestamp=timestamp });
+            new { Family = family, Timestamp = timestamp });
     }
 
     public async Task<int> RevokeAllForUser(int userId, DateTime timestamp, CancellationToken cancellation = default)

@@ -1,4 +1,4 @@
-﻿using System.Runtime.CompilerServices;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Klinkby.Booqr.Core;
 using Activity = Klinkby.Booqr.Core.Activity;

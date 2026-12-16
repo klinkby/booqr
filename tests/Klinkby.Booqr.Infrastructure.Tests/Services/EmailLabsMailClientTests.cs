@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Text;
 using AutoFixture.Xunit3;
 using Klinkby.Booqr.Core.Exceptions;

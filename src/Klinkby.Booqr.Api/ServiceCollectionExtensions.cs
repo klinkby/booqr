@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text;
 using System.Threading.RateLimiting;
 using Klinkby.Booqr.Api;
@@ -127,7 +127,9 @@ internal static class ServiceCollectionExtensions
                     $"{context.Request.Host.Host}/{(validId ? id : -1)}",
                     static _ => new FixedWindowRateLimiterOptions
                     {
-                        PermitLimit = 5, Window = TimeSpan.FromHours(1), QueueLimit = 0
+                        PermitLimit = 5,
+                        Window = TimeSpan.FromHours(1),
+                        QueueLimit = 0
                     });
             });
         });

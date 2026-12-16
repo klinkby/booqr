@@ -1,4 +1,4 @@
-﻿using System.Threading.Channels;
+using System.Threading.Channels;
 using Klinkby.Booqr.Application;
 using Klinkby.Booqr.Application.Services;
 using Klinkby.Booqr.Application.Workers;

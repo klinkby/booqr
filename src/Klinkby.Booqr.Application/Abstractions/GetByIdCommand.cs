@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Application.Abstractions;
+namespace Klinkby.Booqr.Application.Abstractions;
 
 /// <summary>
 /// Abstract base class for commands that retrieve a single entity by its ID from the repository.

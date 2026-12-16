@@ -1,3 +1,3 @@
-﻿namespace Klinkby.Booqr.Infrastructure.Models;
+namespace Klinkby.Booqr.Infrastructure.Models;
 
 internal record struct UndeleteParameters(int Id);

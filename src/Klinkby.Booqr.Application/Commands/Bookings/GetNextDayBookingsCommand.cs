@@ -1,4 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
+using System.Diagnostics.CodeAnalysis;
 namespace Klinkby.Booqr.Application.Commands.Bookings;
 
 public sealed record GetBookingDetailsRequest(
@@ -11,7 +11,7 @@ public sealed partial class GetBookingDetailsCommand(
 {
     private readonly LoggerMessages _logger = new(logger);
 
-    public async ValueTask<List<BookingDetails>>Execute(GetBookingDetailsRequest query,
+    public async ValueTask<List<BookingDetails>> Execute(GetBookingDetailsRequest query,
         CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(query);

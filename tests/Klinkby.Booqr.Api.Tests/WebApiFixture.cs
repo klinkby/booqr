@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using System.Text.Unicode;
 using Klinkby.Booqr.Core;
 using Microsoft.AspNetCore.Builder;

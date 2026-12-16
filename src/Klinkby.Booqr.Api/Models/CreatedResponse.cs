@@ -1,3 +1,3 @@
-﻿namespace Klinkby.Booqr.Api.Models;
+namespace Klinkby.Booqr.Api.Models;
 
 internal record struct CreatedResponse(int Id);
