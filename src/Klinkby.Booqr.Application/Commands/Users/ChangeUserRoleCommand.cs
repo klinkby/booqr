@@ -68,8 +68,8 @@ public sealed partial class ChangeUserRoleCommand(
                 return true;
             }
 
-            if (query.Role == UserRole.Customer
-                && (fromRole == UserRole.Employee || fromRole == UserRole.Admin)
+            if (string.Equals(query.Role, UserRole.Customer, StringComparison.Ordinal)
+                && (string.Equals(fromRole, UserRole.Employee, StringComparison.Ordinal) || string.Equals(fromRole, UserRole.Admin, StringComparison.Ordinal))
                 && await calendar.HasFutureEvents(query.Id, now, cancellation))
             {
                 await transaction.Rollback(cancellation);

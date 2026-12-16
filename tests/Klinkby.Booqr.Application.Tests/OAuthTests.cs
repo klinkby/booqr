@@ -63,10 +63,10 @@ public class OAuthTests
         var jwt = handler.ReadJwtToken(actual.AccessToken);
 
         Assert.Equal(settings.Issuer, jwt.Issuer);
-        Assert.Contains(settings.Audience, jwt.Audiences);
-        Assert.Equal(user.Id.ToString(CultureInfo.InvariantCulture), jwt.Claims.First(c => c.Type == JwtRegisteredClaimNames.Sub).Value);
-        Assert.Equal(user.Email, jwt.Claims.First(c => c.Type == JwtRegisteredClaimNames.Email).Value);
-        Assert.Equal(user.Role, jwt.Claims.First(c => c.Type == "role").Value);
+        Assert.Contains(settings.Audience, jwt.Audiences, StringComparer.Ordinal);
+        Assert.Equal(user.Id.ToString(CultureInfo.InvariantCulture), jwt.Claims.First(c => string.Equals(c.Type, JwtRegisteredClaimNames.Sub, StringComparison.Ordinal)).Value);
+        Assert.Equal(user.Email, jwt.Claims.First(c => string.Equals(c.Type, JwtRegisteredClaimNames.Email, StringComparison.Ordinal)).Value);
+        Assert.Equal(user.Role, jwt.Claims.First(c => string.Equals(c.Type, "role", StringComparison.Ordinal)).Value);
     }
 
     [Theory]
@@ -244,7 +244,7 @@ public class OAuthTests
         };
         var jwt = handler.ReadJwtToken(actual.AccessToken);
 
-        Assert.Equal("42", jwt.Claims.First(c => c.Type == "tenant").Value);
+        Assert.Equal("42", jwt.Claims.First(c => string.Equals(c.Type, "tenant", StringComparison.Ordinal)).Value);
     }
 
     [Theory]
@@ -263,6 +263,6 @@ public class OAuthTests
         };
         var jwt = handler.ReadJwtToken(actual.AccessToken);
 
-        Assert.DoesNotContain(jwt.Claims, c => c.Type == "tenant");
+        Assert.DoesNotContain(jwt.Claims, c => string.Equals(c.Type, "tenant", StringComparison.Ordinal));
     }
 }

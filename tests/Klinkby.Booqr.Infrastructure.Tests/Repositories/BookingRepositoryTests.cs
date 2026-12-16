@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Infrastructure.Tests.Repositories;
+namespace Klinkby.Booqr.Infrastructure.Tests.Repositories;
 
 [Collection(nameof(ServiceProviderFixture))]
 public sealed class BookingRepositoryTests(ServiceProviderFixture serviceProvider)
@@ -32,12 +32,12 @@ public sealed class BookingRepositoryTests(ServiceProviderFixture serviceProvide
 
         Assert.InRange(newId, 1, int.MaxValue);
         Assert.Equal(expected with
-            {
-                Id = actual!.Id,
-                Created = actual.Created,
-                Modified = actual.Modified,
-                Version = actual.Version
-            },
+        {
+            Id = actual!.Id,
+            Created = actual.Created,
+            Modified = actual.Modified,
+            Version = actual.Version
+        },
             actual);
     }
 

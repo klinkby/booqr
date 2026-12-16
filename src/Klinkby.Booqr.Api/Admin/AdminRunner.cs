@@ -117,7 +117,7 @@ public static class AdminRunner
     /// <summary>Soft-deletes a tenant and drops its role.</summary>
     private static async Task<int> Deprovision(string? tenantIdArg)
     {
-        if (!int.TryParse(tenantIdArg, out var tenantId))
+        if (!int.TryParse(tenantIdArg, CultureInfo.InvariantCulture, out var tenantId))
         {
             await Console.Error.WriteLineAsync($"Invalid tenant id '{tenantIdArg}'. Must be an integer.");
             return UsageErrorExitCode;

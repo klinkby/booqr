@@ -1,7 +1,7 @@
-﻿using System.Text;
 using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Text;
 using System.Text.Json.Serialization;
 using Klinkby.Booqr.Core;
 
@@ -58,7 +58,7 @@ public partial class ChangePasswordCommand(
             return Problem.ValidationFailed with { Detail = StringResources.UserIdNotInteger };
         }
 
-        if (parameters[Query.Action] != Query.ChangePasswordAction)
+        if (!string.Equals(parameters[Query.Action], Query.ChangePasswordAction, StringComparison.Ordinal))
         {
             _log.InvalidAction(parameters[Query.Action]);
             return Problem.ValidationFailed with { Detail = StringResources.InvalidAction };

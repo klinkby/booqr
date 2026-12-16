@@ -1,5 +1,5 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Data;
+using System.Diagnostics.CodeAnalysis;
 using Klinkby.Booqr.Application.Commands.Takeout;
 
 namespace Klinkby.Booqr.Application.Tests.Commands.Takeout;
@@ -203,7 +203,7 @@ public class ImportTakeoutCommandTests
 
         var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
         Assert.Contains(success.Value.Warnings, w =>
-            w.Code == TakeoutWarningCode.MissingReferenceSkipped && w.Entity == nameof(CalendarEvent));
+            w.Code == TakeoutWarningCode.MissingReferenceSkipped && string.Equals(w.Entity, nameof(CalendarEvent), StringComparison.Ordinal));
         _calendar.Verify(x => x.Add(It.IsAny<CalendarEvent>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -231,7 +231,7 @@ public class ImportTakeoutCommandTests
 
         var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
         Assert.Equal(2, success.Value.Warnings.Count(w =>
-            w.Code == TakeoutWarningCode.MissingReferenceSkipped && w.Entity == nameof(CalendarEvent)));
+            w.Code == TakeoutWarningCode.MissingReferenceSkipped && string.Equals(w.Entity, nameof(CalendarEvent), StringComparison.Ordinal)));
         _calendar.Verify(x => x.Add(It.IsAny<CalendarEvent>(), It.IsAny<CancellationToken>()), Times.Never);
         _bookings.Verify(x => x.Add(It.IsAny<Booking>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -511,7 +511,7 @@ public class ImportTakeoutCommandTests
 
         var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
         Assert.Contains(success.Value.Warnings, w =>
-            w.Code == TakeoutWarningCode.MissingReferenceSkipped && w.Entity == nameof(Booking));
+            w.Code == TakeoutWarningCode.MissingReferenceSkipped && string.Equals(w.Entity, nameof(Booking), StringComparison.Ordinal));
         Assert.Equal(1, success.Value.Bookings.Skipped);
         _bookings.Verify(x => x.Add(It.IsAny<Booking>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -701,7 +701,7 @@ public class ImportTakeoutCommandTests
         Assert.Equal(1, success.Value.Locations.Matched);
         Assert.Equal(0, success.Value.Locations.Created);
         Assert.Contains(success.Value.Warnings, w =>
-            w.Code == TakeoutWarningCode.MatchedExistingByNaturalKey && w.Entity == nameof(Location));
+            w.Code == TakeoutWarningCode.MatchedExistingByNaturalKey && string.Equals(w.Entity, nameof(Location), StringComparison.Ordinal));
         _locations.Verify(x => x.Add(It.IsAny<Location>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -725,7 +725,7 @@ public class ImportTakeoutCommandTests
         Assert.Equal(2, success.Value.Locations.Skipped);
         Assert.Contains(success.Value.Warnings, w => w.Code == TakeoutWarningCode.DuplicateSourceIdSkipped);
         Assert.Contains(success.Value.Warnings, w =>
-            w.Code == TakeoutWarningCode.MissingReferenceSkipped && w.Entity == nameof(Location));
+            w.Code == TakeoutWarningCode.MissingReferenceSkipped && string.Equals(w.Entity, nameof(Location), StringComparison.Ordinal));
         _locations.Verify(x => x.Add(It.IsAny<Location>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -751,7 +751,7 @@ public class ImportTakeoutCommandTests
         Assert.Equal(3, success.Value.Services.Skipped);
         Assert.Contains(success.Value.Warnings, w => w.Code == TakeoutWarningCode.DuplicateSourceIdSkipped);
         Assert.Equal(2, success.Value.Warnings.Count(w =>
-            w.Code == TakeoutWarningCode.InvalidTimeRangeSkipped && w.Entity == nameof(Service)));
+            w.Code == TakeoutWarningCode.InvalidTimeRangeSkipped && string.Equals(w.Entity, nameof(Service), StringComparison.Ordinal)));
         _services.Verify(x => x.Add(It.IsAny<Service>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -809,7 +809,7 @@ public class ImportTakeoutCommandTests
         var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
         Assert.Equal(1, success.Value.Services.Created);
         Assert.Equal(2, success.Value.Warnings.Count(w =>
-            w.Code == TakeoutWarningCode.MissingReferenceSkipped && w.Entity == nameof(Service)));
+            w.Code == TakeoutWarningCode.MissingReferenceSkipped && string.Equals(w.Entity, nameof(Service), StringComparison.Ordinal)));
         _employeeServices.Verify(x => x.Assign(It.IsAny<int>(), It.IsAny<int[]>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
@@ -825,7 +825,7 @@ public class ImportTakeoutCommandTests
 
         var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
         Assert.Contains(success.Value.Warnings, w =>
-            w.Code == TakeoutWarningCode.DuplicateSourceIdSkipped && w.Entity == nameof(Booking));
+            w.Code == TakeoutWarningCode.DuplicateSourceIdSkipped && string.Equals(w.Entity, nameof(Booking), StringComparison.Ordinal));
         Assert.Equal(2, success.Value.Bookings.Skipped);
         _bookings.Verify(x => x.Add(It.IsAny<Booking>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -855,7 +855,7 @@ public class ImportTakeoutCommandTests
         Assert.Equal(1, success.Value.Calendar.Created);
         Assert.Equal(1, success.Value.Calendar.Skipped);
         Assert.Contains(success.Value.Warnings, w =>
-            w.Code == TakeoutWarningCode.DuplicateSourceIdSkipped && w.Entity == nameof(CalendarEvent));
+            w.Code == TakeoutWarningCode.DuplicateSourceIdSkipped && string.Equals(w.Entity, nameof(CalendarEvent), StringComparison.Ordinal));
         _calendar.Verify(x => x.Add(It.IsAny<CalendarEvent>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -882,7 +882,7 @@ public class ImportTakeoutCommandTests
 
         var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
         Assert.Contains(success.Value.Warnings, w =>
-            w.Code == TakeoutWarningCode.DuplicateSourceIdSkipped && w.Entity == nameof(CalendarEvent));
+            w.Code == TakeoutWarningCode.DuplicateSourceIdSkipped && string.Equals(w.Entity, nameof(CalendarEvent), StringComparison.Ordinal));
         Assert.Equal(1, success.Value.Calendar.Created);
         _bookings.Verify(x => x.Add(It.IsAny<Booking>(), It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -912,7 +912,7 @@ public class ImportTakeoutCommandTests
 
         var success = Assert.IsType<Success<ImportTakeoutResponse>>(result.Value);
         Assert.Contains(success.Value.Warnings, w =>
-            w.Code == TakeoutWarningCode.MissingReferenceSkipped && w.Entity == nameof(CalendarEvent));
+            w.Code == TakeoutWarningCode.MissingReferenceSkipped && string.Equals(w.Entity, nameof(CalendarEvent), StringComparison.Ordinal));
         Assert.Equal(1, success.Value.Calendar.Skipped);
         Assert.Equal(1, success.Value.Bookings.Skipped);
         _calendar.Verify(x => x.Add(It.IsAny<CalendarEvent>(), It.IsAny<CancellationToken>()), Times.Never);

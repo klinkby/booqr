@@ -15,12 +15,12 @@ internal sealed partial class Transaction(IConnectionProvider connectionProvider
         return Cleanup(true);
     }
 
-    public async ValueTask Begin(CancellationToken cancellation)
+    public async ValueTask Begin(CancellationToken cancellation = default)
     {
         await Begin(IsolationLevel.Unspecified, cancellation);
     }
 
-    public async ValueTask Begin(IsolationLevel isolationLevel, CancellationToken cancellation)
+    public async ValueTask Begin(IsolationLevel isolationLevel, CancellationToken cancellation = default)
     {
         if (_transaction is not null)
         {
@@ -33,7 +33,7 @@ internal sealed partial class Transaction(IConnectionProvider connectionProvider
         _loggerScope = logger.BeginScope("Transaction begin");
     }
 
-    public async ValueTask Commit(CancellationToken cancellation)
+    public async ValueTask Commit(CancellationToken cancellation = default)
     {
         if (_transaction is null)
         {
@@ -59,7 +59,7 @@ internal sealed partial class Transaction(IConnectionProvider connectionProvider
         await disposing.DisposeAsync();
     }
 
-    public ValueTask Rollback(CancellationToken cancellation)
+    public ValueTask Rollback(CancellationToken cancellation = default)
     {
         if (_transaction is null)
         {

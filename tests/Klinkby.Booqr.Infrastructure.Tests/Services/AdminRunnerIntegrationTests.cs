@@ -27,7 +27,7 @@ public sealed class AdminRunnerIntegrationTests : IDisposable
     private const string NewMasterSecretVar = "BOOQR_TENANT_MASTER_SECRET_NEW";
 
     private readonly ServiceProviderFixture _fixture;
-    private readonly Dictionary<string, string?> _originalValues = [];
+    private readonly Dictionary<string, string?> _originalValues = new(StringComparer.Ordinal);
     [SuppressMessage("Usage", "CA2213:Disposable fields should be disposed", Justification = "Process-wide console writers are borrowed and restored, not owned.")]
     private readonly TextWriter _originalOut = Console.Out;
     [SuppressMessage("Usage", "CA2213:Disposable fields should be disposed", Justification = "Process-wide console writers are borrowed and restored, not owned.")]

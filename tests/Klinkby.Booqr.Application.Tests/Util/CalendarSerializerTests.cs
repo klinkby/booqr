@@ -28,7 +28,7 @@ public class CalendarSerializerTests
     [InlineData(2026, 7, 1, 12, 0, "2026-06-28T22:00:00.000Z", "2026-07-05T22:00:00.000Z")] // summer
     [InlineData(2027, 3, 24, 12, 0, "2027-03-21T23:00:00.000Z", "2027-03-28T22:00:00.000Z")] // DST change week
     [InlineData(2026, 12, 27, 12, 0, "2026-12-20T23:00:00.000Z", "2026-12-27T23:00:00.000Z")] // Sunday
-    [InlineData(2026, 12, 27, 23, 30,"2026-12-27T23:00:00.000Z", "2027-01-03T23:00:00.000Z")] // Mon 00:30 local
+    [InlineData(2026, 12, 27, 23, 30, "2026-12-27T23:00:00.000Z", "2027-01-03T23:00:00.000Z")] // Mon 00:30 local
     public async Task GIVEN_StaffFeed_WHEN_Serialize_THEN_UrlIsPlanWithLocalWeek(
         int year, int month, int day, int hour, int minute, string from, string to)
     {

@@ -27,7 +27,7 @@ public class MailTimeTests
         Assert.Equal(expected, MailTime.FormatDuration(TimeSpan.FromMinutes(minutes)));
 
     [Theory]
-    [InlineData("2026-01-15","2026-01-14T23:00:00", "2026-01-15T23:00:00")] // CET
+    [InlineData("2026-01-15", "2026-01-14T23:00:00", "2026-01-15T23:00:00")] // CET
     [InlineData("2026-07-15", "2026-07-14T22:00:00", "2026-07-15T22:00:00")] // CEST
     [InlineData("2026-03-29", "2026-03-28T23:00:00", "2026-03-29T22:00:00")] // spring forward, 23h
     [InlineData("2026-10-25", "2026-10-24T22:00:00", "2026-10-25T23:00:00")] // fall back, 25h

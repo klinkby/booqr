@@ -1,4 +1,4 @@
-﻿using Klinkby.Booqr.Infrastructure.Models;
+using Klinkby.Booqr.Infrastructure.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 

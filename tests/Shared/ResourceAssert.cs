@@ -20,7 +20,7 @@ internal static partial class ResourceAssert
         Assert.Equal(neutral.Keys.Order(StringComparer.Ordinal), danish.Keys.Order(StringComparer.Ordinal));
         Assert.All(neutral, pair =>
         {
-            Assert.NotEqual(pair.Value, danish[pair.Key]);
+            Assert.NotEqual(pair.Value, danish[pair.Key], StringComparer.Ordinal);
             Assert.Equal(Placeholders(pair.Value), Placeholders(danish[pair.Key]));
         });
     }
@@ -35,6 +35,6 @@ internal static partial class ResourceAssert
     private static string[] Placeholders(string format) =>
         PlaceholderRegex().Matches(format).Select(m => m.Value).Order(StringComparer.Ordinal).ToArray();
 
-    [GeneratedRegex(@"\{\d+\}")]
+    [GeneratedRegex(@"\{\d+\}", RegexOptions.None, 100)]
     private static partial Regex PlaceholderRegex();
 }

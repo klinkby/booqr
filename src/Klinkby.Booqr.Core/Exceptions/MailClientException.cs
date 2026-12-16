@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Core.Exceptions;
+namespace Klinkby.Booqr.Core.Exceptions;
 
 /// <summary>
 ///     Represents errors that occur during email client operations.

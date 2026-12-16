@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Klinkby.Booqr.Application.Commands.Bookings;
@@ -102,7 +102,7 @@ internal sealed partial class ReminderMailService(
             booking.CustomerEmail,
             MailResources.ReminderSubject,
             tenantName,
-            new Dictionary<string, string>
+            new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["id"] = booking.Id.ToString(CultureInfo.InvariantCulture),
                 ["start"] = MailTime.FormatStart(booking.StartTime),

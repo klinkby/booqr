@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Application.Commands.Vacancies;
+namespace Klinkby.Booqr.Application.Commands.Vacancies;
 
 public sealed record GetVacanciesRequest(
     DateTime? FromTime,

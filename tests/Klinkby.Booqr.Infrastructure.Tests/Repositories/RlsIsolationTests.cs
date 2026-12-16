@@ -33,8 +33,8 @@ public sealed class RlsIsolationTests(ServiceProviderFixture serviceProvider)
             IEnumerable<string> visibleToA = await connectionA.QueryAsync<string>(
                 "select name from locations where name in (@nameA, @nameB)", new { nameA, nameB });
 
-            Assert.Contains(nameA, visibleToA);
-            Assert.DoesNotContain(nameB, visibleToA);
+            Assert.Contains(nameA, visibleToA, StringComparer.Ordinal);
+            Assert.DoesNotContain(nameB, visibleToA, StringComparer.Ordinal);
         }
         finally
         {

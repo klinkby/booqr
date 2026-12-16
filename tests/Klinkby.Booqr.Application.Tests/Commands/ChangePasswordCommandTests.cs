@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Klinkby.Booqr.Application.Util;
 using Klinkby.Booqr.Core;
 using Microsoft.Extensions.Options;
@@ -71,7 +71,7 @@ public class ChangePasswordCommandTests
             .Callback<PartialUser, CancellationToken>((u, _) => patchedUser = u)
             .ReturnsAsync(true);
 
-        var queryString = ExpiringQueryString.Create(TimeSpan.FromHours(1), new ()
+        var queryString = ExpiringQueryString.Create(TimeSpan.FromHours(1), new()
         {
             { Query.Id, user.Id.ToString(CultureInfo.InvariantCulture) },
             { Query.Action, Query.ChangePasswordAction },
@@ -110,7 +110,7 @@ public class ChangePasswordCommandTests
         users.Setup(x => x.Patch(It.IsAny<PartialUser>(), CancellationToken.None))
             .ReturnsAsync(false);
 
-        var queryString = ExpiringQueryString.Create(TimeSpan.FromHours(1), new ()
+        var queryString = ExpiringQueryString.Create(TimeSpan.FromHours(1), new()
         {
             { Query.Id, user.Id.ToString(CultureInfo.InvariantCulture) },
             { Query.Action, Query.ChangePasswordAction },
@@ -140,7 +140,7 @@ public class ChangePasswordCommandTests
         users.Setup(x => x.Patch(It.IsAny<PartialUser>(), CancellationToken.None))
             .ReturnsAsync(false);
 
-        var queryString = ExpiringQueryString.Create(TimeSpan.FromHours(1), new ()
+        var queryString = ExpiringQueryString.Create(TimeSpan.FromHours(1), new()
         {
             { Query.Id, user.Id.ToString(CultureInfo.InvariantCulture) },
             { Query.Action, Query.ChangePasswordAction },

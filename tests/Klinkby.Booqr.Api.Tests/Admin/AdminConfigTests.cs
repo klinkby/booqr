@@ -18,7 +18,7 @@ public sealed class AdminConfigTests : IDisposable
     private const string MasterSecretVar = "BOOQR_TENANT_MASTER_SECRET";
     private const string NewMasterSecretVar = "BOOQR_TENANT_MASTER_SECRET_NEW";
 
-    private readonly Dictionary<string, string?> _originalValues = [];
+    private readonly Dictionary<string, string?> _originalValues = new(StringComparer.Ordinal);
     private readonly List<string> _tempFiles = [];
 
     public AdminConfigTests()

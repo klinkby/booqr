@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Application.Tests.Commands;
+namespace Klinkby.Booqr.Application.Tests.Commands;
 
 public class GetMyBookingByIdCommandTests
 {
@@ -38,7 +38,7 @@ public class GetMyBookingByIdCommandTests
         // Arrange
         ClaimsPrincipal user = CreateUser();
         var request = new GetMyBookingByIdRequest(99, 2002)
-            { User = user }; // trying to read someone else's booking by user id
+        { User = user }; // trying to read someone else's booking by user id
         GetMyBookingByIdCommand sut = CreateSut();
 
         // Act + Assert

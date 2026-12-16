@@ -38,7 +38,7 @@ WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(args);
 
 // Detect if running in OpenAPI document generation mode
 // https://learn.microsoft.com/aspnet/core/fundamentals/openapi/aspnetcore-openapi
-var isMockServer = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+var isMockServer = string.Equals(Assembly.GetEntryAssembly()?.GetName().Name, "GetDocument.Insider", StringComparison.Ordinal);
 
 ConfigureLogging(builder, isMockServer);
 ConfigureServices(builder, isMockServer);
@@ -90,7 +90,7 @@ static void ConfigureServices(WebApplicationBuilder builder, bool isMockServer)
         builder.Services.Configure<HostFilteringOptions>(options =>
         {
             var allowedHosts = configuration["AllowedHosts"];
-            if (!string.IsNullOrWhiteSpace(allowedHosts) && allowedHosts != "*")
+            if (!string.IsNullOrWhiteSpace(allowedHosts) && !string.Equals(allowedHosts, "*", StringComparison.Ordinal))
             {
                 options.AllowedHosts = allowedHosts
                     .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -237,7 +237,7 @@ static void ConfigureBearerAuthentication(OpenApiOptions options)
         document.Servers = [new() { Url = "/" }];
         document.Info.Description = "Booqr API";
         document.Components ??= new OpenApiComponents();
-        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>(StringComparer.Ordinal);
         document.Components.SecuritySchemes.Add(
             JwtBearerDefaults.AuthenticationScheme,
             new OpenApiSecurityScheme

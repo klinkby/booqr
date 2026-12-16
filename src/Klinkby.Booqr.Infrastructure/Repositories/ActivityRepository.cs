@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using Klinkby.Booqr.Core;
 using Microsoft.Extensions.Logging;
 using Activity = Klinkby.Booqr.Core.Activity;
@@ -19,7 +19,7 @@ internal sealed partial class ActivityRepository(
     private const string TableName = "activities";
 
     public async IAsyncEnumerable<Activity> GetRange(DateTime fromTime, DateTime toTime, IPageQuery pageQuery,
-        [EnumeratorCancellation]CancellationToken cancellation = default)
+        [EnumeratorCancellation] CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         IAsyncEnumerable<Activity> query = connection.QueryUnbufferedAsync<Activity>(
@@ -37,7 +37,7 @@ internal sealed partial class ActivityRepository(
     }
 
     public async IAsyncEnumerable<Activity> GetAll(IPageQuery pageQuery,
-        [EnumeratorCancellation] CancellationToken cancellation)
+        [EnumeratorCancellation] CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         IAsyncEnumerable<Activity> query = connection.QueryUnbufferedAsync<Activity>(
@@ -50,7 +50,7 @@ internal sealed partial class ActivityRepository(
     }
 
     /// <inheritdoc />
-    public async Task<Activity?> GetById(long id, CancellationToken cancellation)
+    public async Task<Activity?> GetById(long id, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         return await connection.QuerySingleOrDefaultAsync<Activity>(
@@ -58,7 +58,7 @@ internal sealed partial class ActivityRepository(
             new GetByLongIdParameters(id));
     }
 
-    public async Task<long> Add(Activity newItem, CancellationToken cancellation)
+    public async Task<long> Add(Activity newItem, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         object? result = await connection.ExecuteScalarAsync(

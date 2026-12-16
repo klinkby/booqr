@@ -1,11 +1,11 @@
-﻿global using System.Security.Claims;
+global using System.Security.Claims;
+global using Klinkby.Booqr.Application.Commands.Activities;
 global using Klinkby.Booqr.Application.Commands.Auth;
 global using Klinkby.Booqr.Application.Commands.Bookings;
 global using Klinkby.Booqr.Application.Commands.Locations;
 global using Klinkby.Booqr.Application.Commands.Services;
 global using Klinkby.Booqr.Application.Commands.Users;
 global using Klinkby.Booqr.Application.Commands.Vacancies;
-global using Klinkby.Booqr.Application.Commands.Activities;
 global using Klinkby.Booqr.Application.Models;
 global using Klinkby.Booqr.Application.Properties;
 global using Klinkby.Booqr.Application.Workers;

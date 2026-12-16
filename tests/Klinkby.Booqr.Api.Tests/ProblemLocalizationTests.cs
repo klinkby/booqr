@@ -111,7 +111,7 @@ public class ProblemLocalizationTests
 
         // Assert
         Assert.Empty(response.Content.Headers.ContentLanguage);
-        Assert.DoesNotContain("Accept-Language", response.Headers.Vary);
+        Assert.DoesNotContain("Accept-Language", response.Headers.Vary, StringComparer.Ordinal);
     }
 
     [Fact]
@@ -143,6 +143,6 @@ public class ProblemLocalizationTests
     private static void AssertLabelled(HttpResponseMessage response, string language)
     {
         Assert.Equal([language], response.Content.Headers.ContentLanguage);
-        Assert.Contains("Accept-Language", response.Headers.Vary);
+        Assert.Contains("Accept-Language", response.Headers.Vary, StringComparer.Ordinal);
     }
 }

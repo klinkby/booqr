@@ -35,7 +35,10 @@ public class CalendarFeedRepositoryTests(ServiceProviderFixture serviceProvider)
                 EmployeeId = await _users.Add(employee with { Role = UserRole.Employee }),
                 LocationId = await _location.Add(location with
                 {
-                    Name = "Main Studio", Address1 = "Vestergade 1", Address2 = "Floor 2", City = "Copenhagen"
+                    Name = "Main Studio",
+                    Address1 = "Vestergade 1",
+                    Address2 = "Floor 2",
+                    City = "Copenhagen"
                 }),
                 BookingId = bookingId,
                 StartTime = startTime,

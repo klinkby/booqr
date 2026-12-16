@@ -1,4 +1,5 @@
-﻿using System.Runtime.CompilerServices;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Klinkby.Booqr.Core;
 using Activity = Klinkby.Booqr.Core.Activity;
 
@@ -11,6 +12,7 @@ namespace Klinkby.Booqr.Application;
 /// <param name="UserId">The ID of the user performing the activity.</param>
 /// <param name="EntityId">The ID of the entity being acted upon.</param>
 /// <param name="TenantId">The ID of the tenant in which the activity occurred.</param>
+[StructLayout(LayoutKind.Auto)]
 public record struct ActivityQuery<TItem>(int UserId, int EntityId, int TenantId);
 
 /// <summary>

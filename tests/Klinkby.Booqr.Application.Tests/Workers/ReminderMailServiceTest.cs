@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using Klinkby.Booqr.Application.Util;
 using Klinkby.Booqr.Application.Workers;
 using Klinkby.Booqr.Core;
@@ -54,11 +54,11 @@ public class ReminderMailServiceTest
         services.AddSingleton(tenantNameMock.Object);
         await using ServiceProvider serviceProvider = services.BuildServiceProvider();
         var settings = new ReminderMailSettings
-            {
-                // Give the background service ample time to start before the scheduled trigger
-                // A larger offset improves stability on slower CI agents
-                TimeOfDay = TimeZoneInfo.ConvertTimeFromUtc(now + TimeSpan.FromSeconds(5), MailTime.Copenhagen).TimeOfDay
-            };
+        {
+            // Give the background service ample time to start before the scheduled trigger
+            // A larger offset improves stability on slower CI agents
+            TimeOfDay = TimeZoneInfo.ConvertTimeFromUtc(now + TimeSpan.FromSeconds(5), MailTime.Copenhagen).TimeOfDay
+        };
 
         // act
         using var sut = new ReminderMailService(
@@ -76,7 +76,7 @@ public class ReminderMailServiceTest
         mailClientMock.Verify();
         repoMock.Verify();
         Assert.All(bookingDetails, booking =>
-            Assert.Contains(sent, m => m.To == booking.CustomerEmail
+            Assert.Contains(sent, m => string.Equals(m.To, booking.CustomerEmail, StringComparison.Ordinal)
                                        && m.Body.Contains(tenantNames[booking.TenantId], StringComparison.InvariantCulture)));
     }
 

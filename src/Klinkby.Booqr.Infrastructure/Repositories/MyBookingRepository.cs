@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Infrastructure.Repositories;
+namespace Klinkby.Booqr.Infrastructure.Repositories;
 
 [QueryFields("starttime", "endtime", "customerid", "serviceid", "locationid", "employeeid", "hasnote")]
 internal sealed partial class MyBookingRepository(IConnectionProvider connectionProvider, TimeProvider timeProvider)
@@ -9,7 +9,7 @@ internal sealed partial class MyBookingRepository(IConnectionProvider connection
     public async IAsyncEnumerable<MyBooking> GetRangeByUserId(int userId, DateTime fromTime, DateTime toTime,
         IPageQuery pageQuery,
         [EnumeratorCancellation]
-        CancellationToken cancellation)
+        CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         IAsyncEnumerable<MyBooking> query = connection.QueryUnbufferedAsync<MyBooking>(
@@ -29,7 +29,7 @@ internal sealed partial class MyBookingRepository(IConnectionProvider connection
     }
 
     /// <inheritdoc />
-    public async Task<MyBooking?> GetById(int id, CancellationToken cancellation)
+    public async Task<MyBooking?> GetById(int id, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         return await connection.QuerySingleOrDefaultAsync<MyBooking>($"{GetByIdQuery}", new GetByIdParameters(id));

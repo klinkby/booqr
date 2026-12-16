@@ -1,6 +1,6 @@
 using System.Data;
-using System.Runtime.InteropServices;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
 
 namespace Klinkby.Booqr.Application.Commands.Takeout;
 

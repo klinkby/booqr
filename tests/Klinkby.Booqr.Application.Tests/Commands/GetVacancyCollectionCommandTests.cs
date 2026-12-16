@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Application.Tests.Commands;
+namespace Klinkby.Booqr.Application.Tests.Commands;
 
 public class GetVacancyCollectionCommandTests
 {

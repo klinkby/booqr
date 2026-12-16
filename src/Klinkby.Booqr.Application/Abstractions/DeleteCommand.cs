@@ -1,4 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
+using System.Diagnostics.CodeAnalysis;
 namespace Klinkby.Booqr.Application.Abstractions;
 
 /// <summary>

@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Infrastructure.Repositories;
+namespace Klinkby.Booqr.Infrastructure.Repositories;
 
 [QueryFields("name", "address1", "address2", "zip", "city")]
 internal sealed partial class LocationRepository(IConnectionProvider connectionProvider, TimeProvider timeProvider)
@@ -10,7 +10,7 @@ internal sealed partial class LocationRepository(IConnectionProvider connectionP
 
     /// <inheritdoc />
     public async IAsyncEnumerable<Location> GetAll(IPageQuery pageQuery,
-        [EnumeratorCancellation] CancellationToken cancellation)
+        [EnumeratorCancellation] CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         IAsyncEnumerable<Location> query = connection.QueryUnbufferedAsync<Location>($"{GetAllQuery}", pageQuery);
@@ -21,13 +21,13 @@ internal sealed partial class LocationRepository(IConnectionProvider connectionP
     }
 
     /// <inheritdoc />
-    public async Task<Location?> GetById(int id, CancellationToken cancellation)
+    public async Task<Location?> GetById(int id, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         return await connection.QuerySingleOrDefaultAsync<Location>($"{GetByIdQuery}", new GetByIdParameters(id));
     }
 
-    public async Task<int> Add(Location newItem, CancellationToken cancellation)
+    public async Task<int> Add(Location newItem, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         var result = await connection.ExecuteScalarAsync($"{InsertQuery}", WithCreated(newItem));
@@ -35,19 +35,19 @@ internal sealed partial class LocationRepository(IConnectionProvider connectionP
         return (int)result;
     }
 
-    public async Task<bool> Update(Location item, CancellationToken cancellation)
+    public async Task<bool> Update(Location item, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         return 1 == await connection.ExecuteAsync($"{UpdateQuery}", WithModified(item));
     }
 
-    public async Task<bool> Delete(int id, CancellationToken cancellation)
+    public async Task<bool> Delete(int id, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
-        return 1 == await connection.ExecuteAsync($"{DeleteQuery}", new DeleteParameters(id, Now));
+        return 1 == await connection.ExecuteAsync($"{DeleteQuery}", new DeleteParameters(id, new DateTimeOffset(Now)));
     }
 
-    public async Task<bool> Undelete(int id, CancellationToken cancellation)
+    public async Task<bool> Undelete(int id, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         return 1 == await connection.ExecuteAsync($"{UndeleteQuery}", new UndeleteParameters(id));

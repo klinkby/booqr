@@ -1,4 +1,4 @@
-﻿using Klinkby.Booqr.Core;
+using Klinkby.Booqr.Core;
 using Klinkby.Booqr.Infrastructure.Models;
 using Klinkby.Booqr.Infrastructure.Repositories;
 using Microsoft.Extensions.Configuration;

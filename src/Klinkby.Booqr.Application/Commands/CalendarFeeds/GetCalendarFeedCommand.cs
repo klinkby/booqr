@@ -1,8 +1,8 @@
-using System.Text;
 using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Text;
 using Microsoft.Extensions.Options;
 
 namespace Klinkby.Booqr.Application.Commands.CalendarFeeds;
@@ -54,7 +54,7 @@ public sealed partial class GetCalendarFeedCommand(
             return Rejected();
         }
 
-        if (parameters[Query.Action] != Query.CalendarFeedAction)
+        if (!string.Equals(parameters[Query.Action], Query.CalendarFeedAction, StringComparison.Ordinal))
         {
             _log.InvalidAction(parameters[Query.Action]);
             return Rejected();

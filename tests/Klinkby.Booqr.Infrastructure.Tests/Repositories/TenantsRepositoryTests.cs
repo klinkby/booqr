@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using Npgsql;
 
 namespace Klinkby.Booqr.Infrastructure.Tests.Repositories;

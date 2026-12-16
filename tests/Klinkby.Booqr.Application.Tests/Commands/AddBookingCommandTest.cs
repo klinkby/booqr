@@ -1,4 +1,4 @@
-﻿using System.Threading.Channels;
+using System.Threading.Channels;
 
 namespace Klinkby.Booqr.Application.Tests.Commands;
 

@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Net.Mime;
 using Klinkby.Booqr.Application.Commands.CalendarFeeds;
 using Klinkby.Booqr.Application.Commands.Employees;
@@ -677,7 +677,7 @@ file static class ResultMapperExtensions
     internal static OAuthTokenResponse AddRefreshTokenCookie(this OAuthTokenResponse response, HttpContext context)
     {
         context.Response.Cookies.Append(CommandExtensions.RefreshTokenCookieName, response.RefreshToken!,
-            CreateRefreshTokenCookieOptions(response.RefreshTokenExpiration));
+            CreateRefreshTokenCookieOptions(new DateTimeOffset(response.RefreshTokenExpiration)));
         context.Response.Headers.CacheControl = "no-store";
         return response with { RefreshToken = string.Empty };
     }

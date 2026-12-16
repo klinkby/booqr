@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Infrastructure.Models;
+namespace Klinkby.Booqr.Infrastructure.Models;
 
 internal record struct GetByIdParameters(int Id);
 internal record struct GetByLongIdParameters(long Id);

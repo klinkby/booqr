@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 
 namespace Klinkby.Booqr.Application.Tests.Commands;
 

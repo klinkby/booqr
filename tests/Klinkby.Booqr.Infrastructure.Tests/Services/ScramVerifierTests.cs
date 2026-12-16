@@ -20,7 +20,7 @@ public sealed class ScramVerifierTests
         var first = ScramVerifier.Create("pencil");
         var second = ScramVerifier.Create("pencil");
 
-        Assert.NotEqual(first, second);
+        Assert.NotEqual(first, second, StringComparer.Ordinal);
         Assert.StartsWith("SCRAM-SHA-256$4096:", first, StringComparison.Ordinal);
         Assert.StartsWith("SCRAM-SHA-256$4096:", second, StringComparison.Ordinal);
     }

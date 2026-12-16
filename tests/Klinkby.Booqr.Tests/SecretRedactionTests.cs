@@ -1,6 +1,6 @@
 using System.Reflection;
-using System.Text;
 using System.Runtime.CompilerServices;
+using System.Text;
 using Assembly = System.Reflection.Assembly;
 
 namespace Klinkby.Booqr.Tests;
@@ -19,7 +19,7 @@ public class SecretRedactionTests
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     // Names that match the pattern but hold no secret (token *type* is the constant "Bearer").
-    private static readonly HashSet<string> Allowlist = ["TokenType"];
+    private static readonly HashSet<string> Allowlist = new(["TokenType"], StringComparer.Ordinal);
 
     [Fact]
     public void GIVEN_RecordWithSecretMember_WHEN_Inspected_THEN_DeclaringTypeRedactsToString()
@@ -49,7 +49,7 @@ public class SecretRedactionTests
 
     private static bool HasUserDefinedPrintMembers(Type type) =>
         type.GetMethods(AllDeclared).Any(m =>
-            m.Name == "PrintMembers"
+            string.Equals(m.Name, "PrintMembers", StringComparison.Ordinal)
             && m.GetParameters() is [{ ParameterType: var p }]
             && p == typeof(StringBuilder)
             && !m.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false));

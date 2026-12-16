@@ -53,7 +53,7 @@ public class GetCalendarFeedCommandTests
     {
         var fault = Assert.IsType<Fault>(result.Value);
         Assert.Equal(Problem.NotFound.Type, fault.Problem.Type);
-        Assert.True(string.IsNullOrEmpty(fault.Problem.Detail) || fault.Problem.Detail == Problem.NotFound.Detail);
+        Assert.True(string.IsNullOrEmpty(fault.Problem.Detail) || string.Equals(fault.Problem.Detail, Problem.NotFound.Detail, StringComparison.Ordinal));
     }
 
     private void AssertRepoNeverCalled() =>

@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json.Serialization;
@@ -183,14 +183,14 @@ public partial class AddBookingCommand(
     private async Task UpdateVacancyCoversOnlyBeginning(CalendarEvent vacancy, int newBookingId, AddBookingRequest query,
         CancellationToken cancellation)
     {
-        await calendar.Update(vacancy with { BookingId = newBookingId, EndTime = query.EndTime}, cancellation);
+        await calendar.Update(vacancy with { BookingId = newBookingId, EndTime = query.EndTime }, cancellation);
         await calendar.Add(vacancy with { StartTime = query.EndTime }, cancellation);
     }
 
     private async Task UpdateVacancyCoversOnlyEnd(CalendarEvent vacancy, AddBookingRequest query, int newBookingId,
         CancellationToken cancellation)
     {
-        await calendar.Update(vacancy with { BookingId = newBookingId, StartTime = query.StartTime}, cancellation);
+        await calendar.Update(vacancy with { BookingId = newBookingId, StartTime = query.StartTime }, cancellation);
         await calendar.Add(vacancy with { EndTime = query.StartTime }, cancellation);
     }
 
@@ -211,7 +211,7 @@ public partial class AddBookingCommand(
             booking.CustomerEmail,
             MailResources.NewBooking,
             tenantContext.DisplayName,
-            new Dictionary<string, string>
+            new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["id"] = booking.Id.ToString(CultureInfo.InvariantCulture),
                 ["start"] = MailTime.FormatStart(booking.StartTime),

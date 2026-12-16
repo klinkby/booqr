@@ -20,7 +20,7 @@ public class StringResourcesTests
         var english = WithUiCulture(English, static () => StringResources.VacancyAlreadyBooked);
 
         Assert.Equal(StringResources.ResourceManager.GetString(nameof(StringResources.VacancyAlreadyBooked), Danish), danish);
-        Assert.NotEqual(english, danish);
+        Assert.NotEqual(english, danish, StringComparer.Ordinal);
     }
 
     [Fact]

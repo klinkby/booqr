@@ -1,12 +1,12 @@
 using System.Data.Common;
 using AutoFixture;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Dapper;
 using Klinkby.Booqr.Core;
 using Klinkby.Booqr.Infrastructure.Models;
 using Klinkby.Booqr.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -89,7 +89,7 @@ public sealed class ServiceProviderFixture : IAsyncLifetime
         Fixture fixture = new();
         InfrastructureSettings? settings = fixture.Create<InfrastructureSettings>();
         IConfigurationRoot config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
+            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 { nameof(InfrastructureSettings.MailClientApiKey), settings.MailClientApiKey },
                 { nameof(InfrastructureSettings.MailClientAccount), settings.MailClientAccount },

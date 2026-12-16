@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Application.Tests;
+namespace Klinkby.Booqr.Application.Tests;
 
 public class AddVacancyRequestTests
 {
@@ -26,7 +26,9 @@ public class AddVacancyRequestTests
         request = request with { StartTime = t0, EndTime = t0 + TimeSpan.FromHours(1) };
         intersecting = intersecting with
         {
-            StartTime = request.EndTime, EndTime = request.EndTime.AddHours(1), LocationId = request.LocationId
+            StartTime = request.EndTime,
+            EndTime = request.EndTime.AddHours(1),
+            LocationId = request.LocationId
         };
 
         var result = request.TryExtendStart(intersecting, out CalendarEvent? actual);
@@ -89,7 +91,9 @@ public class AddVacancyRequestTests
         request = request with { StartTime = t0, EndTime = t0.AddHours(1) };
         otherLocation = otherLocation with
         {
-            StartTime = t0.AddMinutes(30), EndTime = request.EndTime, LocationId = request.LocationId + 1
+            StartTime = t0.AddMinutes(30),
+            EndTime = request.EndTime,
+            LocationId = request.LocationId + 1
         };
 
         var events = new List<CalendarEvent> { otherLocation };
@@ -130,7 +134,9 @@ public class AddVacancyRequestTests
         request = request with { StartTime = t0, EndTime = t0.AddHours(1) };
         otherTime = otherTime with
         {
-            StartTime = request.EndTime, EndTime = request.EndTime.AddHours(1), LocationId = request.LocationId
+            StartTime = request.EndTime,
+            EndTime = request.EndTime.AddHours(1),
+            LocationId = request.LocationId
         };
 
         var events = new List<CalendarEvent> { otherTime };
@@ -152,11 +158,15 @@ public class AddVacancyRequestTests
         // startOf: overlaps request end -> starts exactly at request.End
         endOf = endOf with
         {
-            StartTime = t0.AddHours(-1), EndTime = request.StartTime, LocationId = request.LocationId
+            StartTime = t0.AddHours(-1),
+            EndTime = request.StartTime,
+            LocationId = request.LocationId
         };
         startOf = startOf with
         {
-            StartTime = request.EndTime, EndTime = request.EndTime.AddHours(1), LocationId = request.LocationId
+            StartTime = request.EndTime,
+            EndTime = request.EndTime.AddHours(1),
+            LocationId = request.LocationId
         };
 
         var events = new List<CalendarEvent> { endOf, startOf };

@@ -1,4 +1,4 @@
-﻿namespace Klinkby.Booqr.Core;
+namespace Klinkby.Booqr.Core;
 
 /// <summary>
 ///     Provides an interface for sending email messages.

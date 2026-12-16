@@ -37,9 +37,9 @@ internal sealed class TenantContext : IMutableTenantContext
     public void Set(Tenant tenant)
     {
         ArgumentNullException.ThrowIfNull(tenant);
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(tenant.Id, 0);
-        ArgumentException.ThrowIfNullOrEmpty(tenant.DbRole);
-        ArgumentException.ThrowIfNullOrEmpty(tenant.Slug);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(tenant.Id, 0, nameof(tenant));
+        ArgumentException.ThrowIfNullOrEmpty(tenant.DbRole, nameof(tenant));
+        ArgumentException.ThrowIfNullOrEmpty(tenant.Slug, nameof(tenant));
 
         TenantId = tenant.Id;
         DbRole = tenant.DbRole;

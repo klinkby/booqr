@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 
 namespace Klinkby.Booqr.Application.Util;
 
@@ -25,7 +25,7 @@ internal static class EmbeddedResourceExtensions
             user.Email,
             subject,
             tenantName,
-            new Dictionary<string, string>
+            new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["name"] = user.Name ?? user.Email,
                 ["resetlink"] = authority

@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using System.Text.Unicode;
 using Klinkby.Booqr.Core;
 using Microsoft.AspNetCore.Builder;
@@ -75,7 +75,7 @@ internal sealed class WebApiFixture(
         // production appsettings.json AllowedHosts (*.booqr.dk) would reject. Default the test host
         // filter to allow-all; tests that specifically exercise host filtering pass an explicit value.
         configurationBuilder.AddInMemoryCollection(
-            new Dictionary<string, string?> { ["AllowedHosts"] = allowedHosts ?? "*" });
+            new Dictionary<string, string?>(StringComparer.Ordinal) { ["AllowedHosts"] = allowedHosts ?? "*" });
 
         IConfigurationRoot configuration = configurationBuilder.Build();
         builder.UseConfiguration(configuration);

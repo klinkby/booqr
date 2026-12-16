@@ -70,7 +70,7 @@ public class UpdateUserProfileCommandTests
         Result<bool> result = await sut.Execute(request);
 
         // Assert
-        Fault err =  Assert.IsType<Fault>(result.Value);
+        Fault err = Assert.IsType<Fault>(result.Value);
         Assert.Contains(request.Id.ToString(CultureInfo.InvariantCulture), err.Problem.Detail, StringComparison.Ordinal);
     }
 

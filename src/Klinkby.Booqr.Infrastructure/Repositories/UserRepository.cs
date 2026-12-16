@@ -33,11 +33,11 @@ internal sealed partial class UserRepository(IConnectionProvider connectionProvi
 
         await foreach (User user in result.WithCancellation(cancellation))
         {
-           yield return user;
+            yield return user;
         }
     }
 
-    public async Task<User?> GetByEmail(string email, CancellationToken cancellation)
+    public async Task<User?> GetByEmail(string email, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         return await connection.QueryFirstOrDefaultAsync<User>(
@@ -80,7 +80,7 @@ internal sealed partial class UserRepository(IConnectionProvider connectionProvi
 
     /// <inheritdoc />
     public async IAsyncEnumerable<User> GetAll(IPageQuery pageQuery,
-        [EnumeratorCancellation] CancellationToken cancellation)
+        [EnumeratorCancellation] CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         IAsyncEnumerable<User> query = connection.QueryUnbufferedAsync<User>($"{GetAllQuery}", pageQuery);
@@ -91,13 +91,13 @@ internal sealed partial class UserRepository(IConnectionProvider connectionProvi
     }
 
     /// <inheritdoc />
-    public async Task<User?> GetById(int id, CancellationToken cancellation)
+    public async Task<User?> GetById(int id, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         return await connection.QuerySingleOrDefaultAsync<User>($"{GetByIdQuery}", new GetByIdParameters(id));
     }
 
-    public async Task<int> Add(User newItem, CancellationToken cancellation)
+    public async Task<int> Add(User newItem, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         var result = await connection.ExecuteScalarAsync($"{InsertQuery}", WithCreated(newItem));
@@ -105,19 +105,19 @@ internal sealed partial class UserRepository(IConnectionProvider connectionProvi
         return (int)result;
     }
 
-    public async Task<bool> Update(User item, CancellationToken cancellation)
+    public async Task<bool> Update(User item, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         return 1 == await connection.ExecuteAsync($"{UpdateQuery}", WithModified(item));
     }
 
-    public async Task<bool> Patch(PartialUser item, CancellationToken cancellation)
+    public async Task<bool> Patch(PartialUser item, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         return 1 == await connection.ExecuteAsync($"{PatchQuery}", WithModified(item));
     }
 
-    public async Task<bool> UpdateProfile(PartialUser item, CancellationToken cancellation)
+    public async Task<bool> UpdateProfile(PartialUser item, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         return 1 == await connection.ExecuteAsync(
@@ -128,13 +128,13 @@ internal sealed partial class UserRepository(IConnectionProvider connectionProvi
              """, WithModified(item));
     }
 
-    public async Task<bool> Delete(int id, CancellationToken cancellation)
+    public async Task<bool> Delete(int id, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
-        return 1 == await connection.ExecuteAsync($"{DeleteQuery}", new DeleteParameters(id, Now));
+        return 1 == await connection.ExecuteAsync($"{DeleteQuery}", new DeleteParameters(id, new DateTimeOffset(Now)));
     }
 
-    public async Task<bool> Undelete(int id, CancellationToken cancellation)
+    public async Task<bool> Undelete(int id, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         return 1 == await connection.ExecuteAsync($"{UndeleteQuery}", new UndeleteParameters(id));

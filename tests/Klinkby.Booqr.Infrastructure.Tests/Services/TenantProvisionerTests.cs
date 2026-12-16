@@ -217,7 +217,7 @@ public sealed class TenantProvisionerTests(ServiceProviderFixture fixture)
         try
         {
             Assert.NotEqual(first.TenantId, second.TenantId);
-            Assert.NotEqual(first.DbRole, second.DbRole);
+            Assert.NotEqual(first.DbRole, second.DbRole, StringComparer.Ordinal);
         }
         finally
         {
