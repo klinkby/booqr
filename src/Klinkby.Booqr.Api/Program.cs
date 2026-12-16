@@ -59,6 +59,9 @@ static void ConfigureLogging(WebApplicationBuilder builder, bool isMockServer)
 
     builder.Logging.ClearProviders();
     builder.Host.UseNLog();
+#if DEBUG
+    builder.AddDevTelemetry();
+#endif
 }
 
 static void ConfigureServices(WebApplicationBuilder builder, bool isMockServer)
@@ -78,6 +81,9 @@ static void ConfigureServices(WebApplicationBuilder builder, bool isMockServer)
             .AddSingleton<TimeProvider>(static _ => TimeProvider.System)
             .AddTenancy(configuration.GetRequiredSection("Infrastructure:Tenancy"))
             .AddApiInfrastructure(configuration.GetRequiredSection("Infrastructure"));
+#if DEBUG
+        builder.AddDevMailClient();
+#endif
 
         // Finish draining (incl. HAProxy's long-lived H2 connections) inside docker-compose's
         // 5s stop_grace_period, so Kestrel unlinks its unix socket before Docker SIGKILLs us.

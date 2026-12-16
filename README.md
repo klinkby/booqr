@@ -75,6 +75,31 @@ Includes `Klinkby.Booqr.Infrastructure.Generators` for code generation.
 test containers to spin up a live PostgreSQL instance.
 
 
+## Run locally
+
+[Aspire](https://aspire.dev) starts PostgreSQL and the API, with logs, traces and metrics in its dashboard. It needs Docker or
+Podman and the Aspire CLI (`dotnet tool install -g aspire.cli --version 17.0.1`, matching `Directory.Packages.props`):
+
+```sh
+aspire run --apphost src/Klinkby.Booqr.AppHost/Klinkby.Booqr.AppHost.csproj
+```
+
+The first time, start the `provision-dev` resource in the dashboard to create the `dev` tenant; then browse
+`http://dev.localhost:5000/api/my-tenant`.
+
+Mails are written to the `api` log instead of being sent. To log in as the seeded admin, request a reset link, find it in the
+dashboard's structured logs, and post a new password with the link's query string (the `/change-password` page itself belongs to
+the web app, which is not part of this setup):
+
+```sh
+curl http://dev.localhost:5000/api/users/reset-password -H 'content-type: application/json' -d '{"email":"admin@example.com"}'
+curl 'http://dev.localhost:5000/api/users/change-password?<query string from the link>' -H 'content-type: application/json' -d '{"password":"<new password>"}'
+```
+
+The database lives in a persistent container, without a volume. Remove the container to start over; Aspire also recreates it,
+empty, when its configuration changes (image tag, `redist/initdb` scripts). Run `provision-dev` again afterwards.
+
+
 ## Minimal Runtime Dependencies
 
 - [dotnet 11](https://dotnet.microsoft.com/en-us/download/dotnet/11.0)

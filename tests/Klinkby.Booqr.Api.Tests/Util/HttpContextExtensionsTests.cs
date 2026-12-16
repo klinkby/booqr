@@ -56,14 +56,27 @@ public class HttpContextExtensionsTests
         Assert.Equal("https://acme.booqr.test", actual);
     }
 
-    private static DefaultHttpContext CreateContext(ITenantContext tenantContext)
+    [Fact]
+    public void GIVEN_PublicBaseAddress_WHEN_GetContextAuthority_THEN_UsesItAndIgnoresRequestHost()
+    {
+        var context = CreateContext(new FakeTenantContext(hasTenant: true), new Uri("http://localhost:5000"));
+        context.Request.Scheme = "https";
+        context.Request.Host = new HostString("evil.test");
+
+        string actual = context.GetContextAuthority();
+
+        Assert.Equal("http://acme.localhost:5000", actual);
+    }
+
+    private static DefaultHttpContext CreateContext(ITenantContext tenantContext, Uri? publicBaseAddress = null)
     {
         ServiceProvider services = new ServiceCollection()
             .AddSingleton(tenantContext)
             .AddSingleton(Options.Create(new TenancySettings
             {
                 BaseDomain = "booqr.test",
-                ReservedSubdomains = []
+                ReservedSubdomains = [],
+                PublicBaseAddress = publicBaseAddress
             }))
             .BuildServiceProvider();
         return new DefaultHttpContext { RequestServices = services };

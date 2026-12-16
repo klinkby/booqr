@@ -41,6 +41,17 @@ public sealed record TenancySettings
     [SuppressMessage("Performance", "CA1819:Properties should not return arrays",
         Justification = "Options-pattern binding target; bound once from configuration, not a mutation-prone public API surface.")]
     public required string[] ReservedSubdomains { get; set; }
+
+    /// <summary>
+    ///     Gets or initializes the public base address that links in mails and calendar feeds are issued
+    ///     against, with the tenant slug prepended to its host, or <c>null</c> for <c>https://</c> on
+    ///     <see cref="BaseDomain" />.
+    /// </summary>
+    /// <remarks>
+    ///     Only for local development without TLS on a custom port (e.g. <c>http://localhost:5000</c>). It is
+    ///     configuration rather than derived from the request, so a forged Host header cannot redirect links.
+    /// </remarks>
+    public Uri? PublicBaseAddress { get; set; }
 }
 
 [OptionsValidator]

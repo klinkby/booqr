@@ -7,7 +7,10 @@ updates:
     schedule:
       interval: "weekly"
   - package-ecosystem: "nuget"
-    directory: "/"
+    directories:
+      - "/"
+      # Not part of the solution, so it is not discovered from the root.
+      - "/src/Klinkby.Booqr.AppHost"
     cooldown:
       default-days: 7
     schedule:
