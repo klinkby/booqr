@@ -14,7 +14,7 @@ namespace Klinkby.Booqr.Api.Admin;
 /// </summary>
 public static partial class SlugValidator
 {
-    [GeneratedRegex("^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$")]
+    [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$", RegexOptions.None, 100)]
     internal static partial Regex Pattern();
 
     public static bool IsValid(string? slug) => slug is not null && Pattern().IsMatch(slug);
@@ -98,7 +98,7 @@ public sealed class TenantProvisioner(NpgsqlDataSource migratorDataSource)
 
         // Same normalization as Application's EmailJsonConverter.
         var email = seedAdminEmail.Trim().ToLowerInvariant();
-        if (!MailAddress.TryCreate(email, out MailAddress? address) || address.Address != email)
+        if (!MailAddress.TryCreate(email, out MailAddress? address) || !string.Equals(address.Address, email, StringComparison.Ordinal))
         {
             throw new ArgumentException("Seed admin email is not a valid email address.", nameof(seedAdminEmail));
         }
@@ -241,7 +241,7 @@ public sealed class TenantProvisioner(NpgsqlDataSource migratorDataSource)
             await dropRole.ExecuteNonQueryAsync(cancellation);
             return DeprovisionOutcome.Deprovisioned;
         }
-        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UndefinedObject)
+        catch (PostgresException ex) when (string.Equals(ex.SqlState, PostgresErrorCodes.UndefinedObject, StringComparison.Ordinal))
         {
             // Role already gone (e.g. a previously interrupted deprovision) — the registry row is
             // authoritative and is already soft-deleted above, so this is not a failure.

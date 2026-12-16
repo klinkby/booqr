@@ -33,7 +33,7 @@ internal static class UserExtensions
     /// </summary>
     internal static NameValueCollection GetCalendarFeedParameters(this User user, int tenantId, string hmacKey)
     {
-        ArgumentNullException.ThrowIfNull(user.PasswordHash);
+        ArgumentNullException.ThrowIfNull(user.PasswordHash, nameof(user));
         return new()
         {
             [Query.Id] = user.Id.ToString(CultureInfo.InvariantCulture),
@@ -44,7 +44,7 @@ internal static class UserExtensions
     }
 
     internal static bool ValidateETagParameter(this Audit user, NameValueCollection parameters) =>
-        parameters[Query.ETag] == user.ETag;
+        string.Equals(parameters[Query.ETag], user.ETag, StringComparison.Ordinal);
 
     extension(User user)
     {
@@ -53,6 +53,6 @@ internal static class UserExtensions
         ///     <see cref="UserRole.Admin" />) rather than a <see cref="UserRole.Customer" />.
         /// </summary>
         internal bool IsStaff =>
-            user.Role == UserRole.Admin || user.Role == UserRole.Employee;
+            string.Equals(user.Role, UserRole.Admin, StringComparison.Ordinal) || string.Equals(user.Role, UserRole.Employee, StringComparison.Ordinal);
     }
 }

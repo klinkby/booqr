@@ -17,14 +17,14 @@ public class PasswordFingerprintTests
     public void GIVEN_DifferentHashes_WHEN_Compute_THEN_Differ(string hash1, string hash2)
     {
         var key = NewHmacKey();
-        Assert.NotEqual(PasswordFingerprint.Compute(hash1, key), PasswordFingerprint.Compute(hash2, key));
+        Assert.NotEqual(PasswordFingerprint.Compute(hash1, key), PasswordFingerprint.Compute(hash2, key), StringComparer.Ordinal);
     }
 
     [Theory]
     [ApplicationAutoData]
     public void GIVEN_DifferentKeys_WHEN_Compute_THEN_Differ(string hash)
     {
-        Assert.NotEqual(PasswordFingerprint.Compute(hash, NewHmacKey()), PasswordFingerprint.Compute(hash, NewHmacKey()));
+        Assert.NotEqual(PasswordFingerprint.Compute(hash, NewHmacKey()), PasswordFingerprint.Compute(hash, NewHmacKey()), StringComparer.Ordinal);
     }
 
     [Theory]

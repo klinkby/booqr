@@ -211,7 +211,7 @@ public partial class AddBookingCommand(
             booking.CustomerEmail,
             MailResources.NewBooking,
             tenantContext.DisplayName,
-            new Dictionary<string, string>
+            new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["id"] = booking.Id.ToString(CultureInfo.InvariantCulture),
                 ["start"] = MailTime.FormatStart(booking.StartTime),

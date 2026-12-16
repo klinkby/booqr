@@ -9,7 +9,7 @@ public sealed class HandlebarsTests
     public void GIVEN_TemplateWithSingleToken_THEN_TokenIsReplaced([Frozen] string value)
     {
         var actual = Handlebars.Replace("Hello {{name}}",
-            new() { ["name"] = value });
+            new(StringComparer.Ordinal) { ["name"] = value });
 
         Assert.Equal($"Hello {value}", actual);
     }
@@ -20,7 +20,7 @@ public sealed class HandlebarsTests
         string value2)
     {
         var actual = Handlebars.Replace("Start {{first}}-mid-{{second}}-end",
-            new()
+            new(StringComparer.Ordinal)
             {
                 ["first"] = value1,
                 ["second"] = value2
@@ -34,7 +34,7 @@ public sealed class HandlebarsTests
     public void GIVEN_TemplateWithRepeatedToken_THEN_AllInstancesAreReplaced(string value)
     {
         var actual = Handlebars.Replace("{{value}},{{value}},{{value}}",
-            new() { ["value"] = value });
+            new(StringComparer.Ordinal) { ["value"] = value });
 
         Assert.Equal($"{value},{value},{value}", actual);
     }
@@ -45,14 +45,14 @@ public sealed class HandlebarsTests
     {
         Assert.Throws<ArgumentException>(() =>
             Handlebars.Replace("X-{{present}}-Y-{{missing}}-Z",
-                new() { ["present"] = value }));
+                new(StringComparer.Ordinal) { ["present"] = value }));
     }
 
 
     [Fact]
     public void GIVEN_TemplateWithoutTokens_THEN_TemplateIsReturnedUnchanged()
     {
-        var actual = Handlebars.Replace("Plain text, no tokens", new());
+        var actual = Handlebars.Replace("Plain text, no tokens", new(StringComparer.Ordinal));
 
         Assert.Equal("Plain text, no tokens", actual);
     }
@@ -60,7 +60,7 @@ public sealed class HandlebarsTests
     [Fact]
     public void GIVEN_EmptyTemplate_THEN_ReturnsEmptyString()
     {
-        var actual = Handlebars.Replace(ReadOnlySpan<char>.Empty, new());
+        var actual = Handlebars.Replace(ReadOnlySpan<char>.Empty, new(StringComparer.Ordinal));
 
         Assert.Equal(string.Empty, actual);
     }
@@ -70,7 +70,7 @@ public sealed class HandlebarsTests
     public void GIVEN_TokensAtEdgesAndAdjacent_THEN_AllPositionsHandledCorrectly(string a, string b)
     {
         var actual = Handlebars.Replace("{{a}}--{{b}}{{a}}",
-            new()
+            new(StringComparer.Ordinal)
             {
                 ["a"] = a,
                 ["b"] = b

@@ -19,7 +19,7 @@ public class TakeoutEndpointTests
     {
         HttpRequestMessage request = new(new HttpMethod(method), new Uri(path, UriKind.Relative));
         request.Headers.Host = host;
-        if (method == HttpMethod.Post.Method)
+        if (string.Equals(method, HttpMethod.Post.Method, StringComparison.Ordinal))
         {
             request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
         }

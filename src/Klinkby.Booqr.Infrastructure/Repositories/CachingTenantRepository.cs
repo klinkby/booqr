@@ -34,7 +34,7 @@ internal sealed class CachingTenantRepository(
     IOptions<RegistrySettings> options,
     TimeProvider timeProvider) : ITenantRepository
 {
-    private readonly ConcurrentDictionary<string, Entry> _cache = new();
+    private readonly ConcurrentDictionary<string, Entry> _cache = new(StringComparer.Ordinal);
     private readonly ConcurrentQueue<string> _insertionOrder = new();
 
     /// <inheritdoc />

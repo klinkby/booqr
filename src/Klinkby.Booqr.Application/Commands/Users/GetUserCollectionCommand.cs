@@ -44,7 +44,7 @@ public sealed partial class GetUserCollectionCommand(
 
         string? role = query.Role is { Length: 0 } ? null : query.Role;
 
-        if (!query.IsStaff&& role != UserRole.Employee)
+        if (!query.IsStaff&& !string.Equals(role, UserRole.Employee, StringComparison.Ordinal))
         {
             _log.CannotListUsers(query.AuthenticatedUserId, role ?? "(any)");
             return Problem.Forbidden;

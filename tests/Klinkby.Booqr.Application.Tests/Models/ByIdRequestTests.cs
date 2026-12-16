@@ -48,7 +48,7 @@ public class ByIdRequestTests
         Assert.Equal(expectedValid, isValid);
         if (!expectedValid)
         {
-            Assert.Contains(results, r => r.MemberNames.Contains("Id"));
+            Assert.Contains(results, r => r.MemberNames.Contains("Id", StringComparer.Ordinal));
         }
     }
 }

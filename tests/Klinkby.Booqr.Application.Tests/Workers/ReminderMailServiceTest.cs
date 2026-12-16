@@ -76,7 +76,7 @@ public class ReminderMailServiceTest
         mailClientMock.Verify();
         repoMock.Verify();
         Assert.All(bookingDetails, booking =>
-            Assert.Contains(sent, m => m.To == booking.CustomerEmail
+            Assert.Contains(sent, m => string.Equals(m.To, booking.CustomerEmail, StringComparison.Ordinal)
                                        && m.Body.Contains(tenantNames[booking.TenantId], StringComparison.InvariantCulture)));
     }
 

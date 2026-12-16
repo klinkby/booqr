@@ -9,7 +9,7 @@ internal sealed partial class EmployeeServiceRepository(IConnectionProvider conn
 {
     private const string TableName = "employeeservices";
 
-    public async Task Assign(int serviceId, int[] employeeIds, CancellationToken cancellation)
+    public async Task Assign(int serviceId, int[] employeeIds, CancellationToken cancellation = default)
     {
         var connection = (NpgsqlConnection)await connectionProvider.GetConnection(cancellation);
         await using NpgsqlCommand cmd = connection.CreateCommand();

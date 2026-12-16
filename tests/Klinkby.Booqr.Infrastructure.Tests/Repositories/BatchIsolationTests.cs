@@ -47,8 +47,8 @@ public sealed class BatchIsolationTests(ServiceProviderFixture serviceProvider)
 
             // Assert both rows are visible to the batch connection.
             var list = visibleToBatch.ToList();
-            Assert.Contains(nameA, list);
-            Assert.Contains(nameB, list);
+            Assert.Contains(nameA, list, StringComparer.Ordinal);
+            Assert.Contains(nameB, list, StringComparer.Ordinal);
             Assert.Equal(2, list.Count);
         }
         finally
@@ -141,8 +141,8 @@ public sealed class BatchIsolationTests(ServiceProviderFixture serviceProvider)
 
             // Assert only tenant A's row is visible; tenant B's row is filtered by RLS policy.
             var list = visibleToA.ToList();
-            Assert.Contains(nameA, list);
-            Assert.DoesNotContain(nameB, list);
+            Assert.Contains(nameA, list, StringComparer.Ordinal);
+            Assert.DoesNotContain(nameB, list, StringComparer.Ordinal);
             Assert.Single(list);
         }
         finally

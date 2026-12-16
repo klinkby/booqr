@@ -104,9 +104,9 @@ public sealed class TakeoutIntegrationTests(ServiceProviderFixture serviceProvid
             string[] exportedEmails = root.GetProperty("users").EnumerateArray()
                 .Select(u => u.GetProperty("email").GetString() ?? string.Empty)
                 .ToArray();
-            Assert.Contains(adminEmail, exportedEmails);
-            Assert.Contains(employeeEmail, exportedEmails);
-            Assert.Contains(customerEmail, exportedEmails);
+            Assert.Contains(adminEmail, exportedEmails, StringComparer.Ordinal);
+            Assert.Contains(employeeEmail, exportedEmails, StringComparer.Ordinal);
+            Assert.Contains(customerEmail, exportedEmails, StringComparer.Ordinal);
             Assert.DoesNotContain(passwordHash, json, StringComparison.Ordinal);
             Assert.DoesNotContain("passwordHash", json, StringComparison.OrdinalIgnoreCase);
 

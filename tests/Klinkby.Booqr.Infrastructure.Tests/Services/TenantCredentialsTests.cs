@@ -43,7 +43,7 @@ public sealed class TenantCredentialsTests
         var basePassword = TenantCredentials.DerivePassword(MasterSecret, TenantId);
         var otherPassword = TenantCredentials.DerivePassword(MasterSecret, otherTenantId);
 
-        Assert.NotEqual(basePassword, otherPassword);
+        Assert.NotEqual(basePassword, otherPassword, StringComparer.Ordinal);
     }
 
     [Fact]

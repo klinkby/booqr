@@ -11,7 +11,7 @@ internal sealed partial class BookingRepository(IConnectionProvider connectionPr
     #region IRepository
 
     public async IAsyncEnumerable<Booking> GetAll(IPageQuery pageQuery,
-        [EnumeratorCancellation] CancellationToken cancellation)
+        [EnumeratorCancellation] CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         IAsyncEnumerable<Booking> query =
@@ -22,13 +22,13 @@ internal sealed partial class BookingRepository(IConnectionProvider connectionPr
         }
     }
 
-    public async Task<Booking?> GetById(int id, CancellationToken cancellation)
+    public async Task<Booking?> GetById(int id, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         return await connection.QuerySingleOrDefaultAsync<Booking>($"{GetByIdQuery}", new GetByIdParameters(id));
     }
 
-    public async Task<int> Add(Booking newItem, CancellationToken cancellation)
+    public async Task<int> Add(Booking newItem, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         var result = await connection.ExecuteScalarAsync($"{InsertQuery}", WithCreated(newItem));
@@ -36,19 +36,19 @@ internal sealed partial class BookingRepository(IConnectionProvider connectionPr
         return Convert.ToInt32(result, CultureInfo.InvariantCulture);
     }
 
-    public async Task<bool> Update(Booking item, CancellationToken cancellation)
+    public async Task<bool> Update(Booking item, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         return 1 == await connection.ExecuteAsync($"{UpdateQuery}", WithModified(item));
     }
 
-    public async Task<bool> Delete(int id, CancellationToken cancellation)
+    public async Task<bool> Delete(int id, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
-        return 1 == await connection.ExecuteAsync($"{DeleteQuery}", new DeleteParameters(id, Now));
+        return 1 == await connection.ExecuteAsync($"{DeleteQuery}", new DeleteParameters(id, new DateTimeOffset(Now)));
     }
 
-    public async Task<bool> Undelete(int id, CancellationToken cancellation)
+    public async Task<bool> Undelete(int id, CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         return 1 == await connection.ExecuteAsync($"{UndeleteQuery}", new UndeleteParameters(id));

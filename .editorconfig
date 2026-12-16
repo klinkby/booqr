@@ -117,3 +117,12 @@ dotnet_style_prefer_collection_expression = when_types_loosely_match:suggestion
 
 # Mute false positive for API: CA1515: Consider making public types internal
 dotnet_diagnostic.CA1515.severity = none
+
+# Meziantou.Analyzer
+# MA0004: ASP.NET Core has no SynchronizationContext (same rationale as CA2007 above)
+dotnet_diagnostic.MA0004.severity = none
+# MA0048: vertical slices deliberately colocate a command with its request/response records
+dotnet_diagnostic.MA0048.severity = none
+# MA0051: endpoint mapping and test setup are long but linear
+MA0051.maximum_lines_per_method = 160
+MA0051.maximum_statements_per_method = 80

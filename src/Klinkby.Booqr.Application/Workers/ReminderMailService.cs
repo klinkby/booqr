@@ -102,7 +102,7 @@ internal sealed partial class ReminderMailService(
             booking.CustomerEmail,
             MailResources.ReminderSubject,
             tenantName,
-            new Dictionary<string, string>
+            new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["id"] = booking.Id.ToString(CultureInfo.InvariantCulture),
                 ["start"] = MailTime.FormatStart(booking.StartTime),

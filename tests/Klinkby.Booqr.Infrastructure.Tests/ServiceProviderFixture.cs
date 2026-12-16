@@ -89,7 +89,7 @@ public sealed class ServiceProviderFixture : IAsyncLifetime
         Fixture fixture = new();
         InfrastructureSettings? settings = fixture.Create<InfrastructureSettings>();
         IConfigurationRoot config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
+            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 { nameof(InfrastructureSettings.MailClientApiKey), settings.MailClientApiKey },
                 { nameof(InfrastructureSettings.MailClientAccount), settings.MailClientAccount },

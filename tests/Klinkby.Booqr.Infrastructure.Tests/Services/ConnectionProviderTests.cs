@@ -19,7 +19,7 @@ public sealed class ConnectionProviderTests
         Assert.Same(connection, actual);
         Assert.Equal(ConnectionState.Open, actual.State);
         string[] expectedCalls = ["Close", "Open"];
-        Assert.Equal(expectedCalls, connection.Calls);
+        Assert.Equal(expectedCalls, connection.Calls, StringComparer.Ordinal);
     }
 
     [Fact]
@@ -34,7 +34,7 @@ public sealed class ConnectionProviderTests
         await sut.DisposeAsync();
 
         Assert.Equal(ConnectionState.Closed, connection.State);
-        Assert.Contains("Close", connection.Calls);
+        Assert.Contains("Close", connection.Calls, StringComparer.Ordinal);
     }
 
     private static ServiceProvider CreateServices(DbConnection connection) =>

@@ -28,6 +28,7 @@
 
     <ItemGroup Label="Global package references">
         <PackageReference Include="DotNet.ReproducibleBuilds" PrivateAssets="all" />
+        <PackageReference Include="Meziantou.Analyzer" PrivateAssets="all" />
         <PackageReference Include="SmartAnalyzers.ExceptionAnalyzer" PrivateAssets="all" />
     </ItemGroup>
 
