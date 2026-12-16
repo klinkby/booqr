@@ -47,11 +47,11 @@ internal sealed record RegistrySettings
     /// <remarks>
     ///     No <c>[Range(typeof(TimeSpan), …)]</c> attribute: that RangeAttribute overload is
     ///     reflection-based (TypeConverter) and is flagged IL2026 under Native AOT/trimming. The
-    ///     value binds from a config string (e.g. <c>"00:00:30"</c>); a malformed value fails binding,
-    ///     and the 30-second default applies when unset.
+    ///     value binds from a config string (e.g. <c>"00:15:00"</c>); a malformed value fails binding,
+    ///     and the 15-minute default applies when unset.
     /// </remarks>
-    /// <value>Defaults to 30 seconds.</value>
-    public TimeSpan CacheTtl { get; set; } = TimeSpan.FromSeconds(30);
+    /// <value>Defaults to 15 minutes.</value>
+    public TimeSpan CacheTtl { get; set; } = TimeSpan.FromMinutes(15);
 
     /// <summary>
     ///     Gets or initializes the maximum number of entries retained in the resolution cache before

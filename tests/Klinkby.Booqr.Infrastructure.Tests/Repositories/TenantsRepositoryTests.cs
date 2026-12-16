@@ -58,9 +58,9 @@ public sealed class TenantsRepositoryTests(ServiceProviderFixture serviceProvide
                 Tenant? stillCachedAsNull = await _sut.GetBySlug(slug, CancellationToken.None);
                 Assert.Null(stillCachedAsNull);
 
-                // Advance past the configured TTL (default 30s from RegistrySettings) so the
+                // Advance past the configured TTL (default 15 minutes from RegistrySettings) so the
                 // negative cache entry expires and the now-existing row resolves.
-                timeProvider.Advance(TimeSpan.FromSeconds(31));
+                timeProvider.Advance(TimeSpan.FromMinutes(16));
 
                 Tenant? resolvedAfterTtl = await _sut.GetBySlug(slug, CancellationToken.None);
                 Assert.NotNull(resolvedAfterTtl);

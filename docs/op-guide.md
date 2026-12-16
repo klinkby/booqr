@@ -108,7 +108,7 @@ graph TD
   - Output includes the tenant id and seed admin email; the admin activates via the password-reset flow (`POST /api/users/reset-password` on the tenant host) — no activation link is generated.
 - **Deprovision:** `docker compose run --rm admin --deprovision <id>`
   - Marks `tenants.deleted`, drops/locks `t_<id>`. The subdomain then resolves to `tenant-not-found` (browser
-    is redirected to `www` by the SPA) within the registry cache TTL.
+    is redirected to `www` by the SPA) within the registry cache TTL (`Registry:CacheTtl`, 15 minutes by default).
   - The slug becomes reusable; a new tenant with the same slug gets a **new id and role** — old data is never
     re-attached.
 - **List/inspect tenants:** query `public.tenants` as `booqr_registry` (or the migrator). Deleted tenants

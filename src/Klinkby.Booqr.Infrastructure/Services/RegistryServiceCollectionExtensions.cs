@@ -36,7 +36,7 @@ namespace Microsoft.Extensions.DependencyInjection;
 ///         <item><description><c>Registry:ConnectionString</c> - base registry connection string (host/socket/database), no credentials.</description></item>
 ///         <item><description><c>Registry:RegistryUsername</c> - registry login role; defaults to <c>booqr_registry</c>.</description></item>
 ///         <item><description><c>Registry:RegistryPassword</c> - registry role's password. Never logged.</description></item>
-///         <item><description><c>Registry:CacheTtl</c> - bounded TTL for cached resolutions (positive and negative); defaults to 30s.</description></item>
+///         <item><description><c>Registry:CacheTtl</c> - bounded TTL for cached resolutions (positive and negative); defaults to 15 minutes.</description></item>
 ///         <item><description><c>Registry:CacheSize</c> - max cache entries before oldest-eviction; defaults to 256.</description></item>
 ///     </list>
 ///     </para>
