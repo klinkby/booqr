@@ -81,7 +81,7 @@ test containers to spin up a live PostgreSQL instance.
 Podman and the Aspire CLI (`dotnet tool install -g aspire.cli --version 17.0.1`, matching `Directory.Packages.props`):
 
 ```sh
-aspire run --apphost src/Klinkby.Booqr.AppHost/Klinkby.Booqr.AppHost.csproj
+aspire run
 ```
 
 The first time, start the `provision-dev` resource in the dashboard to create the `dev` tenant; then browse
