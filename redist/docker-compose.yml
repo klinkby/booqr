@@ -1,4 +1,3 @@
-
 services:
   app:
     image: klinkby/booqr-app:${APP_TAG}

@@ -70,6 +70,8 @@ internal static class HttpContextExtensions
         }
 
         TenancySettings settings = context.RequestServices.GetRequiredService<IOptions<TenancySettings>>().Value;
-        return $"https://{tenantContext.Slug}.{settings.BaseDomain}";
+        return settings.PublicBaseAddress is { } address
+            ? $"{address.Scheme}://{tenantContext.Slug}.{address.Authority}"
+            : $"https://{tenantContext.Slug}.{settings.BaseDomain}";
     }
 }
