@@ -18,8 +18,6 @@
 
     <PropertyGroup Label="Analyzer settings">
         <AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
-        <AnalysisMode>AllEnabledByDefault</AnalysisMode>
-        <EnableNETAnalyzers>true</EnableNETAnalyzers>
         <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
         <AnalysisLevel>latest-all</AnalysisLevel>
     </PropertyGroup>
