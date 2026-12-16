@@ -29,6 +29,10 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore
 
+      - name: Verify formatting
+        # Enforces .editorconfig (whitespace, code style and analyzer fixers); run `dotnet format` locally to fix.
+        run: dotnet format --verify-no-changes --no-restore
+
       - name: Build
         run: dotnet build --no-restore
 
