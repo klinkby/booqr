@@ -147,6 +147,32 @@ public sealed class UserRepositoryTests(ServiceProviderFixture serviceProvider)
 
     [Theory]
     [IntegrationAutoData]
+    public async Task GIVEN_UserWithPhone_WHEN_FindByPhonePrefix_THEN_MatchesWithOrWithoutCallingCode(User user)
+    {
+        int id;
+        List<User> withCallingCode;
+        List<User> withoutCallingCode;
+        List<User> notPrefix;
+        await _transaction.Begin();
+        try
+        {
+            id = await _sut.Add(user with { Email = "phone.prefix@example.com", Name = "Phone Prefix", Phone = 4598765432 });
+            withCallingCode = await _sut.Find("4598", null, null, new PageQuery()).ToListAsync();
+            withoutCallingCode = await _sut.Find("9876", null, null, new PageQuery()).ToListAsync();
+            notPrefix = await _sut.Find("8765", null, null, new PageQuery()).ToListAsync();
+        }
+        finally
+        {
+            await _transaction.Rollback();
+        }
+
+        Assert.Contains(withCallingCode, x => x.Id == id);
+        Assert.Contains(withoutCallingCode, x => x.Id == id);
+        Assert.DoesNotContain(notPrefix, x => x.Id == id);
+    }
+
+    [Theory]
+    [IntegrationAutoData]
     public async Task GIVEN_User_WHEN_PatchOnlyRole_THEN_RoleChangedAndOtherFieldsIntact(User user)
     {
         User? before;

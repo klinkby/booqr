@@ -18,18 +18,24 @@ internal sealed partial class UserRepository(IConnectionProvider connectionProvi
         string? idList = ids is { Count: > 0 }
             ? string.Join(',', ids.Select(id => id.ToString(CultureInfo.InvariantCulture)))
             : null;
+        // Only all-digit queries can match a phone number; otherwise phonePrefix is null and the SQL guard
+        // skips the per-row bigint->text cast entirely.
+        string? phonePrefix = query is { Length: > 0 } && query.All(char.IsAsciiDigit) ? query : null;
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
         IAsyncEnumerable<User> result = connection.QueryUnbufferedAsync<User>(
             $"""
              SELECT id,{CommaSeparated},created,modified
              FROM {TableName}
              WHERE deleted IS NULL
-               AND (@query IS NULL OR email ILIKE '%' || @query || '%' OR name ILIKE '%' || @query || '%')
+               AND (@query IS NULL OR email ILIKE '%' || @query || '%' OR name ILIKE '%' || @query || '%'
+                    OR (@phonePrefix::text IS NOT NULL
+                        AND (starts_with(phone::text, @phonePrefix::text)
+                             OR starts_with(substr(phone::text, 3), @phonePrefix::text))))
                AND (@role IS NULL OR role = @role OR (@role = 'Employee' AND role = 'Admin'))
                AND (@idList::text IS NULL OR id = ANY(string_to_array(@idList::text, ',')::integer[]))
              ORDER BY created DESC, id DESC
              LIMIT @Num OFFSET @Start
-             """, new { query, role, idList, pageQuery.Start, pageQuery.Num });
+             """, new { query, phonePrefix, role, idList, pageQuery.Start, pageQuery.Num });
 
         await foreach (User user in result.WithCancellation(cancellation))
         {
