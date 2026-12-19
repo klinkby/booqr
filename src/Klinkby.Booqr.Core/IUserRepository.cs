@@ -144,7 +144,8 @@ public interface IUserRepository : IRepository<User>
     /// Finds users matching the specified query and role criteria.
     /// </summary>
     /// <param name="query">
-    /// A search query used to filter users. Can be <c>null</c> or empty to retrieve all users.
+    /// A search query used to filter users. Matches the email or name (contains), and, when the query is all digits,
+    /// the start of the phone number, with or without the two-digit calling code. Can be <c>null</c> or empty to retrieve all users.
     /// </param>
     /// <param name="role">
     /// The role used to filter users. Can be <c>null</c> or empty to include all roles.
