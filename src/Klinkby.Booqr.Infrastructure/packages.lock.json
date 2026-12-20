@@ -22,9 +22,9 @@
       },
       "Klinkby.Booqr.Infrastructure.Generators": {
         "type": "Direct",
-        "requested": "[1.1.3, )",
-        "resolved": "1.1.3",
-        "contentHash": "uMBjXBwUzIWue/OSqYz13+6PVs9bOkRKaVt/Bxx5kxS7z1vTXUkR6gf2E99mWh0QafZnmM0MknFOttclOQHoHA=="
+        "requested": "[2.0.0, )",
+        "resolved": "2.0.0",
+        "contentHash": "7xAXGPxaa60akQHAc6jY/bCABpVe5bhZ22ydsiG90f6/y4XA3SOzul9Rv7Opc/4OwmSlhhddXhnUOV/29reveg=="
       },
       "Meziantou.Analyzer": {
         "type": "Direct",
