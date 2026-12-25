@@ -22,7 +22,12 @@ internal static class TestHelpers
     public const string TenantName = "Acme Klinik";
     public const string TenantSlug = "acme";
 
+    public const string BaseDomain = "booqr.test";
+
     public static FakeTimeProvider TimeProvider => new();
+
+    public static IOptions<TenantLinkSettings> TenantLinks =>
+        Options.Create(new TenantLinkSettings { BaseDomain = BaseDomain });
 
     public static ITenantContext CreateTenantContext(int tenantId = 7)
     {

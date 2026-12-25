@@ -38,7 +38,7 @@ internal static class ServiceCollectionExtensions
             .AddOptions<TenancySettings>()
             .Bind(configuration)
             .ValidateOnStart();
-        return services;
+        return services.AddTenantLinks(configuration);
     }
 
     /// <summary>

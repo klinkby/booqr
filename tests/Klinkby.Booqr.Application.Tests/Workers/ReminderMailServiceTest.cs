@@ -47,7 +47,7 @@ public class ReminderMailServiceTest
             .Select(b => b.TenantId)
             .Distinct()
             .ToDictionary(id => id, id => $"Tenant {id}");
-        IReadOnlyDictionary<int, TenantMailInfo> tenants = ToMailInfo(tenantNames);
+        Dictionary<int, TenantMailInfo> tenants = ToMailInfo(tenantNames);
         Mock<ITenantNameRepository> tenantNameMock = new();
         tenantNameMock
             .Setup(m => m.GetMailInfo(It.IsAny<CancellationToken>()))
@@ -66,6 +66,7 @@ public class ReminderMailServiceTest
             timeProvider,
             serviceProvider,
             Options.Create(settings),
+            TestHelpers.TenantLinks,
             NullLogger<ReminderMailService>.Instance);
         await sut.StartAsync(CancellationToken.None);
         Assert.True(timeProvider.WaitForTimer(TimeSpan.FromSeconds(5)), "The service never awaited its schedule.");
@@ -81,7 +82,7 @@ public class ReminderMailServiceTest
             TenantMailInfo tenant = tenants[booking.TenantId];
             Assert.Contains(sent, m => string.Equals(m.To, booking.CustomerEmail, StringComparison.Ordinal)
                                        && m.Body.Contains(tenant.DisplayName, StringComparison.InvariantCulture)
-                                       && m.Body.Contains($"https://{tenant.Slug}.booqr.dk/", StringComparison.InvariantCulture));
+                                       && m.Body.Contains($"https://{tenant.Slug}.{TestHelpers.BaseDomain}/", StringComparison.InvariantCulture));
         });
     }
 
@@ -122,6 +123,7 @@ public class ReminderMailServiceTest
             timeProvider,
             serviceProvider,
             Options.Create(settings),
+            TestHelpers.TenantLinks,
             NullLogger<ReminderMailService>.Instance);
 
 
@@ -143,6 +145,7 @@ public class ReminderMailServiceTest
             TestHelpers.TimeProvider,
             serviceProvider,
             Options.Create(new ReminderMailSettings()),
+            TestHelpers.TenantLinks,
             NullLogger<ReminderMailService>.Instance);
 
         Assert.Equal(DateTime.Parse(expectedStr, System.Globalization.CultureInfo.InvariantCulture), sut.GetNext(now));
@@ -273,7 +276,7 @@ public class ReminderMailServiceTest
         return repoMock;
     }
 
-    private static IReadOnlyDictionary<int, TenantMailInfo> ToMailInfo(IReadOnlyDictionary<int, string> tenantNames) =>
+    private static Dictionary<int, TenantMailInfo> ToMailInfo(IReadOnlyDictionary<int, string> tenantNames) =>
         tenantNames.ToDictionary(
             pair => pair.Key,
             pair => new TenantMailInfo(pair.Key, pair.Value, $"tenant-{pair.Key}"));
@@ -309,6 +312,7 @@ public class ReminderMailServiceTest
             timeProvider,
             serviceProvider,
             Options.Create(settings),
+            TestHelpers.TenantLinks,
             NullLogger<ReminderMailService>.Instance);
 
         await sut.StartAsync(startToken);

@@ -140,7 +140,8 @@ graph TD
   step. Migration authors must include the `tenant_id` default + `FORCE RLS` + policy on every new table.
 - Reminder booking links require the `slug` column grant in `redist/initdb/01-control-plane.sql`. On a
   database initialized before that grant, apply `grant select (slug) on public.tenants to booqr_batch;`
-  as a superuser before deploying the updated worker.
+  as a superuser before deploying the updated worker. `--migrate` checks this first and, if the grant is
+  missing, exits non-zero with that statement without applying any migration.
 
 ## 6. DNS, TLS, and the proxy
 

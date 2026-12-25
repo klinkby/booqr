@@ -26,15 +26,18 @@ public sealed class SchemaMigrator(NpgsqlDataSource migratorDataSource)
     private const string MigrationResourcePrefix = "Klinkby.Booqr.Infrastructure.Migrations.";
 
     /// <summary>
-    ///     Applies every pending migration script (in ascending version order), then runs the
-    ///     row-level-security coverage guard.
+    ///     Checks the grants that only a superuser can apply, applies every pending migration script
+    ///     (in ascending version order), then runs the row-level-security coverage guard.
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    ///     Thrown if the coverage guard finds an <c>app</c> table without enabled + forced RLS, or an
+    ///     Thrown if <c>booqr_batch</c> lacks a column grant on <c>public.tenants</c> (before anything is
+    ///     applied), or if the coverage guard finds an <c>app</c> table without enabled + forced RLS, or an
     ///     <c>app</c> view that is not <c>security_invoker</c>.
     /// </exception>
     public async Task Migrate(CancellationToken cancellation = default)
     {
+        await AssertBatchTenantGrants(cancellation);
+
         foreach (MigrationScript script in DiscoverMigrations())
         {
             await ApplyIfPending(script, cancellation);
@@ -87,6 +90,29 @@ public sealed class SchemaMigrator(NpgsqlDataSource migratorDataSource)
         command.Parameters.Add(new NpgsqlParameter<int> { TypedValue = version });
         var result = await command.ExecuteScalarAsync(cancellation);
         return result is not null;
+    }
+
+    /// <summary>
+    ///     Fails if <c>booqr_batch</c> cannot read the <c>public.tenants</c> columns that reminder mail
+    ///     needs. The grants come from <c>redist/initdb/01-control-plane.sql</c>, which only runs on an
+    ///     empty data directory, and <c>booqr_migrator</c> cannot grant them itself. Without this check
+    ///     the worker would only fail after claiming the day's reminder job, losing that day's mail.
+    /// </summary>
+    private async Task AssertBatchTenantGrants(CancellationToken cancellation)
+    {
+        await using NpgsqlConnection connection = await migratorDataSource.OpenConnectionAsync(cancellation);
+        await using NpgsqlCommand command = new(
+            """
+            select string_agg(c, ', ' order by c)
+            from unnest(array['id', 'slug', 'display_name', 'deleted']) as c
+            where not has_column_privilege('booqr_batch', 'public.tenants', c, 'SELECT')
+            """, connection);
+
+        if (await command.ExecuteScalarAsync(cancellation) is string missing)
+        {
+            throw new InvalidOperationException(
+                $"booqr_batch lacks a grant that reminder mail needs. Run as superuser, then retry: grant select ({missing}) on public.tenants to booqr_batch;");
+        }
     }
 
     /// <summary>

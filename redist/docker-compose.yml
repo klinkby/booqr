@@ -94,6 +94,8 @@ services:
       - /tmp:mode=1777,noexec,nosuid
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
+      # Domain of the tenant booking links in reminder mail.
+      - Infrastructure__Tenancy__BaseDomain=${TENANCY_BASE_DOMAIN}
       # Cross-tenant booqr_batch (BYPASSRLS) connection for background/scheduled work only.
       - Infrastructure__Batch__ConnectionString=Host=/var/run/postgresql;Database=${POSTGRES_DB}
       - Infrastructure__Batch__BatchUsername=booqr_batch
