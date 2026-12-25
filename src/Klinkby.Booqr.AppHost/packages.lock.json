@@ -37,12 +37,12 @@
       },
       "Aspire.Hosting.Dotnet": {
         "type": "Direct",
-        "requested": "[17.0.1, )",
-        "resolved": "17.0.1",
-        "contentHash": "hhDmy06vbGO8r10pP6hJXh5YF4ceP3dsbVWV/FTL0v87bcxPtcXcdDFDXLXU4/GPu08mKqhC02/Vxx6VwoSwVQ==",
+        "requested": "[17.0.2, )",
+        "resolved": "17.0.2",
+        "contentHash": "JS2VlM0ONn+X7CTcwdSckbkIc+z6TI7GzjZmVA2vkNJDxwry1JwIexc2rke1/LS+nAxAbZHMd6UAvADZHY3haw==",
         "dependencies": {
           "AspNetCore.HealthChecks.Uris": "9.0.0",
-          "Aspire.Hosting": "17.0.1",
+          "Aspire.Hosting": "17.0.2",
           "Google.Protobuf": "3.36.1",
           "Grpc.AspNetCore": "2.83.0",
           "Grpc.Net.ClientFactory": "2.83.0",
@@ -622,7 +622,7 @@
       },
       "OpenTelemetry.Exporter.OpenTelemetryProtocol": {
         "type": "CentralTransitive",
-        "requested": "[1.21.0, )",
+        "requested": "[1.22.0, )",
         "resolved": "1.18.0",
         "contentHash": "Et3WAviooKGObZjUZN8d6eTsdJs1YM3ZoN+KlWSAHksTmHG1nyGi9XGo2wb0fkFMWK0g80FOPdR1njg52Dm+aw==",
         "dependencies": {
