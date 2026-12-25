@@ -67,9 +67,9 @@ internal sealed partial class ReminderMailService(
     {
         GetBookingDetailsCommand command = scopedServices.GetRequiredService<GetBookingDetailsCommand>();
         IMailClient mailClient = scopedServices.GetRequiredService<IMailClient>();
-        IReadOnlyDictionary<int, string> tenantNames = await scopedServices
+        IReadOnlyDictionary<int, TenantMailInfo> tenants = await scopedServices
             .GetRequiredService<ITenantNameRepository>()
-            .GetDisplayNames(cancellationToken);
+            .GetMailInfo(cancellationToken);
 
         var messageCount = 0;
         var items = await
@@ -81,14 +81,14 @@ internal sealed partial class ReminderMailService(
                 break;
             }
 
-            if (!tenantNames.TryGetValue(booking.TenantId, out var tenantName))
+            if (!tenants.TryGetValue(booking.TenantId, out var tenant))
             {
                 // deprovisioned tenant
                 log.UnknownTenant(booking.Id, booking.TenantId);
                 continue;
             }
 
-            Message message = ComposeMessage(booking, tenantName);
+            Message message = ComposeMessage(booking, tenant);
             await TrySendReminder(message, mailClient, log, cancellationToken);
             Interlocked.Increment(ref messageCount);
         }
@@ -96,12 +96,12 @@ internal sealed partial class ReminderMailService(
         return messageCount;
     }
 
-    private static Message ComposeMessage(BookingDetails booking, string tenantName)
+    private static Message ComposeMessage(BookingDetails booking, TenantMailInfo tenant)
     {
         return EmbeddedResource.Properties_Reminder_handlebars.ComposeMessage(
             booking.CustomerEmail,
             MailResources.ReminderSubject,
-            tenantName,
+            tenant.DisplayName,
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["id"] = booking.Id.ToString(CultureInfo.InvariantCulture),
@@ -110,7 +110,8 @@ internal sealed partial class ReminderMailService(
                 ["name"] = booking.CustomerName ?? booking.CustomerEmail,
                 ["employee"] = booking.Employee ?? "?",
                 ["location"] = booking.Location,
-                ["service"] = booking.Service
+                ["service"] = booking.Service,
+                ["slug"] = tenant.Slug
             });
     }
 

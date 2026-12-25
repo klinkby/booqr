@@ -78,7 +78,8 @@ graph TD
 - **`booqr_batch`** is **not** a member of `booqr_tenant`; it is granted the same `app` DML directly (a
   co-equal grantee in the migrator's `ALTER DEFAULT PRIVILEGES`), and is `BYPASSRLS`, so cross-tenant
   scheduled work stamps `tenant_id` explicitly. It lives only in the admin/worker context, never on the
-  request path.
+  request path. For reminder mail it can read only `id`, `slug`, `display_name`, and `deleted` from
+  `public.tenants`; `db_role` remains inaccessible.
 - **`booqr_migrator`** owns and evolves the `app` schema and writes the registry; it is the only role that can
   perform DDL or role management.
 
@@ -137,6 +138,9 @@ graph TD
   (drop old) in a later migration. The API must tolerate the intermediate state.
 - New tables are auto-granted to `booqr_tenant`/`booqr_batch` via default privileges — no per-tenant grant
   step. Migration authors must include the `tenant_id` default + `FORCE RLS` + policy on every new table.
+- Reminder booking links require the `slug` column grant in `redist/initdb/01-control-plane.sql`. On a
+  database initialized before that grant, apply `grant select (slug) on public.tenants to booqr_batch;`
+  as a superuser before deploying the updated worker.
 
 ## 6. DNS, TLS, and the proxy
 

@@ -47,10 +47,11 @@ public class ReminderMailServiceTest
             .Select(b => b.TenantId)
             .Distinct()
             .ToDictionary(id => id, id => $"Tenant {id}");
+        IReadOnlyDictionary<int, TenantMailInfo> tenants = ToMailInfo(tenantNames);
         Mock<ITenantNameRepository> tenantNameMock = new();
         tenantNameMock
-            .Setup(m => m.GetDisplayNames(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(tenantNames);
+            .Setup(m => m.GetMailInfo(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(tenants);
         services.AddSingleton(tenantNameMock.Object);
         await using ServiceProvider serviceProvider = services.BuildServiceProvider();
         var settings = new ReminderMailSettings
@@ -76,8 +77,12 @@ public class ReminderMailServiceTest
         mailClientMock.Verify();
         repoMock.Verify();
         Assert.All(bookingDetails, booking =>
+        {
+            TenantMailInfo tenant = tenants[booking.TenantId];
             Assert.Contains(sent, m => string.Equals(m.To, booking.CustomerEmail, StringComparison.Ordinal)
-                                       && m.Body.Contains(tenantNames[booking.TenantId], StringComparison.InvariantCulture)));
+                                       && m.Body.Contains(tenant.DisplayName, StringComparison.InvariantCulture)
+                                       && m.Body.Contains($"https://{tenant.Slug}.booqr.dk/", StringComparison.InvariantCulture));
+        });
     }
 
     private static ServiceCollection CreateServiceCollection()
@@ -268,6 +273,11 @@ public class ReminderMailServiceTest
         return repoMock;
     }
 
+    private static IReadOnlyDictionary<int, TenantMailInfo> ToMailInfo(IReadOnlyDictionary<int, string> tenantNames) =>
+        tenantNames.ToDictionary(
+            pair => pair.Key,
+            pair => new TenantMailInfo(pair.Key, pair.Value, $"tenant-{pair.Key}"));
+
     private static ServiceProvider CreateProvider(
         IBookingDetailsRepository bookingRepository,
         IMailClient mailClient,
@@ -275,8 +285,8 @@ public class ReminderMailServiceTest
     {
         Mock<ITenantNameRepository> tenantNameMock = new();
         tenantNameMock
-            .Setup(m => m.GetDisplayNames(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(tenantNames);
+            .Setup(m => m.GetMailInfo(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ToMailInfo(tenantNames));
 
         ServiceCollection services = CreateServiceCollection();
         services.AddSingleton(bookingRepository);
