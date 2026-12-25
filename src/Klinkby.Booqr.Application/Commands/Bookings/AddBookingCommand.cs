@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json.Serialization;
 using System.Threading.Channels;
+using Microsoft.Extensions.Options;
 
 namespace Klinkby.Booqr.Application.Commands.Bookings;
 
@@ -31,6 +32,7 @@ public partial class AddBookingCommand(
     ChannelWriter<Message> channelWriter,
     IActivityRecorder activityRecorder,
     ITenantContext tenantContext,
+    IOptions<TenantLinkSettings> tenantLinkSettings,
     ILogger<AddBookingCommand> logger)
     : ICommand<AddBookingRequest, Task<Result<int>>>
 {
@@ -220,7 +222,7 @@ public partial class AddBookingCommand(
                 ["employee"] = booking.Employee ?? "?",
                 ["location"] = booking.Location,
                 ["service"] = booking.Service,
-                ["slug"] = tenantContext.Slug
+                ["authority"] = tenantLinkSettings.Value.GetAuthority(tenantContext.Slug)
             });
     }
     [ExcludeFromCodeCoverage]

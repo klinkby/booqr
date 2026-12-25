@@ -47,7 +47,7 @@ namespace Klinkby.Booqr.Api.Worker;
 ///         It resolves only what the scheduled services in
 ///         <c>Klinkby.Booqr.Application.Workers</c> actually inject: repositories (via
 ///         <c>AddRepositories</c>), <see cref="IMailClient" />, <c>IBatchScope</c>/the keyed batch
-///         <c>DbConnection</c>, the <c>ReminderMailSettings</c> option, and the two
+///         <c>DbConnection</c>, the <c>ReminderMailSettings</c> and <c>TenantLinkSettings</c> options, and the two
 ///         <see cref="IHostedService" /> registrations themselves
 ///         (<c>AddScheduledWorkers</c> in <c>Klinkby.Booqr.Application</c>).
 ///     </para>
@@ -70,6 +70,7 @@ public static partial class WorkerRunner
         // and throws on missing Jwt/Password sections) and never AddInfrastructure (which loads the
         // tenant master secret). See the security-boundary remarks above.
         builder.Services.AddScheduledWorkers(builder.Configuration.GetRequiredSection("Application"));
+        builder.Services.AddTenantLinks(builder.Configuration.GetRequiredSection("Infrastructure:Tenancy"));
         builder.Services.AddWorkerInfrastructure(builder.Configuration.GetRequiredSection("Infrastructure"));
 
         // Register the heartbeat liveness service (signals container health-check).

@@ -62,4 +62,28 @@ public sealed class SchemaMigratorTests(ServiceProviderFixture serviceProvider)
             await drop.ExecuteNonQueryAsync(cancellation);
         }
     }
+
+    [Fact]
+    public async Task GIVEN_BatchRoleWithoutSlugGrant_WHEN_Migrate_THEN_FailsWithGrantStatement()
+    {
+        const string grant = "grant select (slug) on public.tenants to booqr_batch;";
+        CancellationToken cancellation = TestContext.Current.CancellationToken;
+        await using NpgsqlConnection superuser = await serviceProvider.OpenSuperuserConnection(cancellation);
+        await superuser.ExecuteAsync("revoke select (slug) on public.tenants from booqr_batch");
+
+        try
+        {
+            await using NpgsqlDataSource migrator = serviceProvider.CreateMigratorDataSource();
+            SchemaMigrator sut = new(migrator);
+
+            InvalidOperationException ex =
+                await Assert.ThrowsAsync<InvalidOperationException>(() => sut.Migrate(cancellation));
+
+            Assert.EndsWith(grant, ex.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await superuser.ExecuteAsync(grant);
+        }
+    }
 }

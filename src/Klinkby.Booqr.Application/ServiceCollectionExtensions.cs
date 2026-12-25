@@ -115,6 +115,25 @@ public static partial class ServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>
+    /// Binds and validates <see cref="TenantLinkSettings"/>, used for links to a tenant's site in mails.
+    /// Needed by both the API and the worker process.
+    /// </summary>
+    /// <param name="services">The service collection to configure.</param>
+    /// <param name="configuration">The "Infrastructure:Tenancy" configuration section.</param>
+    /// <returns>The configured service collection for method chaining.</returns>
+    public static IServiceCollection AddTenantLinks(this IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        services
+            .AddSingleton<IValidateOptions<TenantLinkSettings>, ValidateTenantLinkSettings>()
+            .AddOptions<TenantLinkSettings>()
+            .Bind(configuration)
+            .ValidateOnStart();
+        return services;
+    }
+
     [GenerateServiceRegistrations(
         AssignableTo = typeof(ICommand<,>), AsSelf = true)]
     private static partial void AddCommands(this IServiceCollection services);

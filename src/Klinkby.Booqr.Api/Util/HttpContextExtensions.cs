@@ -1,4 +1,5 @@
 using Klinkby.Booqr.Api.Models;
+using Klinkby.Booqr.Application.Models;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
@@ -70,8 +71,11 @@ internal static class HttpContextExtensions
         }
 
         TenancySettings settings = context.RequestServices.GetRequiredService<IOptions<TenancySettings>>().Value;
-        return settings.PublicBaseAddress is { } address
-            ? $"{address.Scheme}://{tenantContext.Slug}.{address.Authority}"
-            : $"https://{tenantContext.Slug}.{settings.BaseDomain}";
+        TenantLinkSettings links = new()
+        {
+            BaseDomain = settings.BaseDomain,
+            PublicBaseAddress = settings.PublicBaseAddress
+        };
+        return links.GetAuthority(tenantContext.Slug);
     }
 }

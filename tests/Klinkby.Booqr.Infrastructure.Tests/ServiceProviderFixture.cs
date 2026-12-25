@@ -169,6 +169,17 @@ public sealed class ServiceProviderFixture : IAsyncLifetime
     }
 
     /// <summary>
+    ///     Opens a fresh connection as the container's superuser, for tests that change the control-plane
+    ///     grants created by redist/initdb. Restore any change: the database is shared by the collection.
+    /// </summary>
+    internal async Task<NpgsqlConnection> OpenSuperuserConnection(CancellationToken cancellation)
+    {
+        NpgsqlConnection connection = new(SqlContainer.GetConnectionString());
+        await connection.OpenAsync(cancellation);
+        return connection;
+    }
+
+    /// <summary>
     ///     Builds an <see cref="NpgsqlDataSource" /> connected as <c>booqr_migrator</c>. Used by tests
     ///     exercising <c>Klinkby.Booqr.Api.Admin.TenantProvisioner</c> directly, which (like
     ///     <see cref="SchemaMigrator" />) takes an already-built migrator data source rather than

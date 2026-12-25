@@ -93,10 +93,10 @@ alter role booqr_batch set search_path = app;
 grant usage on schema public to booqr_registry;
 grant select on public.tenants to booqr_registry;
 
--- The reminder-mail job brands each mail with the owning tenant's display name.
--- Column-level so batch cannot read db_role/slug it has no use for.
+-- The reminder-mail job brands each mail with the owning tenant's display name
+-- and links to its public booking page. Column-level so batch cannot read db_role.
 grant usage on schema public to booqr_batch;
-grant select (id, display_name, deleted) on public.tenants to booqr_batch;
+grant select (id, slug, display_name, deleted) on public.tenants to booqr_batch;
 
 -- The migrator connects to record applied migrations in public.schema_migrations
 -- and to write the tenant registry during provisioning (docs/1-design.md §1:
