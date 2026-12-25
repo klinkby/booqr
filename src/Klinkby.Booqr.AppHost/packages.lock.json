@@ -70,13 +70,13 @@
       },
       "Aspire.Hosting.PostgreSQL": {
         "type": "Direct",
-        "requested": "[17.0.1, )",
-        "resolved": "17.0.1",
-        "contentHash": "7H2g5R2r35jfEpc9p8BmlW3TQkTjobHNZcv4xYAMZRHg4GbzakyKEnpJEJhcUO3RS1fd+foYQzV2BUi2Cv7iDQ==",
+        "requested": "[17.0.2, )",
+        "resolved": "17.0.2",
+        "contentHash": "QCnE9pNQV4JjfWGr/+TYzpRRxH9vjv0joOSwJI8jSvErwJHlQ4Sapf1n9ZEk9Nl/hwwcG4Pb45x8yMxcxHcS2w==",
         "dependencies": {
           "AspNetCore.HealthChecks.NpgSql": "9.0.0",
           "AspNetCore.HealthChecks.Uris": "9.0.0",
-          "Aspire.Hosting": "17.0.1",
+          "Aspire.Hosting": "17.0.2",
           "Google.Protobuf": "3.36.1",
           "Grpc.AspNetCore": "2.83.0",
           "Grpc.Net.ClientFactory": "2.83.0",
