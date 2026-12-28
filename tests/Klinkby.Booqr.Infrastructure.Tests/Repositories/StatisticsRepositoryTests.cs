@@ -10,14 +10,40 @@ public sealed class StatisticsRepositoryTests(ServiceProviderFixture serviceProv
     private readonly IStatisticsRepository _sut = serviceProvider.Services.GetRequiredService<IStatisticsRepository>();
     private readonly ITransaction _transaction = serviceProvider.Services.GetRequiredService<ITransaction>();
 
-    [Fact]
-    public async Task GIVEN_NoRows_WHEN_GetToday_THEN_ReturnsZeros()
+    // Rows are inserted with raw SQL because repositories stamp `created` from the fixture's
+    // FakeTimeProvider (day t0), while these tests query a later day. The queried day stays ahead
+    // of t0 because TakeoutIntegrationTests commits rows on the fixture's clock day, and those
+    // must not leak into the counts.
+    private static DateTime QueriedDay(DateTime t0) => t0.AddDays(10);
+
+    private async Task<DbConnection> Connect() =>
+        await serviceProvider.Services.GetRequiredService<IConnectionProvider>().GetConnection(CancellationToken.None);
+
+    private static Task<int> InsertUser(DbConnection connection, DateTime created, DateTime? deleted = null) =>
+        connection.ExecuteScalarAsync<int>(
+            "INSERT INTO users (email, role, created, modified, deleted) VALUES (@email, 'Customer', @created, @created, @deleted) RETURNING id",
+            new { email = $"{Guid.NewGuid()}@test.dk", created, deleted });
+
+    private static Task<int> InsertService(DbConnection connection, DateTime created) =>
+        connection.ExecuteScalarAsync<int>(
+            "INSERT INTO services (name, duration, created, modified) VALUES (@name, interval '1 hour', @created, @created) RETURNING id",
+            new { name = Guid.NewGuid().ToString(), created });
+
+    private static Task InsertBooking(DbConnection connection, int customerId, int serviceId, DateTime created,
+        DateTime? deleted = null) =>
+        connection.ExecuteAsync(
+            "INSERT INTO bookings (customerid, serviceid, created, modified, deleted) VALUES (@customerId, @serviceId, @created, @created, @deleted)",
+            new { customerId, serviceId, created, deleted });
+
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_NoRows_WHEN_GetToday_THEN_ReturnsZeros(DateTime t0)
     {
         await _transaction.Begin();
         TodayStatistics actual;
         try
         {
-            DateTime today = DateTime.UtcNow.Date;
+            DateTime today = QueriedDay(t0);
             actual = await _sut.GetToday(today, today.AddDays(1));
         }
         finally
@@ -29,29 +55,21 @@ public sealed class StatisticsRepositoryTests(ServiceProviderFixture serviceProv
         Assert.Equal(0, actual.Contacts);
     }
 
-    [Fact]
-    public async Task GIVEN_BookingCreatedToday_WHEN_GetToday_THEN_CountsOne()
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_BookingCreatedToday_WHEN_GetToday_THEN_CountsOne(DateTime t0)
     {
         await _transaction.Begin();
         TodayStatistics actual;
         try
         {
-            DbConnection connection = await serviceProvider.Services
-                .GetRequiredService<IConnectionProvider>()
-                .GetConnection(CancellationToken.None);
+            DbConnection connection = await Connect();
+            DateTime today = QueriedDay(t0);
+            DateTime now = today.AddHours(12);
 
-            DateTime today = DateTime.UtcNow.Date;
-            DateTime now = DateTime.UtcNow;
-
-            var customerId = await connection.ExecuteScalarAsync<int>(
-                "INSERT INTO users (email, role, created, modified) VALUES (@email, 'Customer', @created, @created) RETURNING id",
-                new { email = $"{Guid.NewGuid()}@test.dk", created = now });
-            var serviceId = await connection.ExecuteScalarAsync<int>(
-                "INSERT INTO services (name, duration, created, modified) VALUES (@name, interval '1 hour', @created, @created) RETURNING id",
-                new { name = Guid.NewGuid().ToString(), created = now });
-            await connection.ExecuteAsync(
-                "INSERT INTO bookings (customerid, serviceid, created, modified) VALUES (@customerId, @serviceId, @created, @created)",
-                new { customerId, serviceId, created = now });
+            int customerId = await InsertUser(connection, today.AddDays(-1));
+            int serviceId = await InsertService(connection, today.AddDays(-1));
+            await InsertBooking(connection, customerId, serviceId, now);
 
             actual = await _sut.GetToday(today, today.AddDays(1));
         }
@@ -61,31 +79,24 @@ public sealed class StatisticsRepositoryTests(ServiceProviderFixture serviceProv
         }
 
         Assert.Equal(1, actual.Bookings);
+        Assert.Equal(0, actual.Contacts);
     }
 
-    [Fact]
-    public async Task GIVEN_DeletedBookingCreatedToday_WHEN_GetToday_THEN_NotCounted()
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_DeletedBookingCreatedToday_WHEN_GetToday_THEN_NotCounted(DateTime t0)
     {
         await _transaction.Begin();
         TodayStatistics actual;
         try
         {
-            DbConnection connection = await serviceProvider.Services
-                .GetRequiredService<IConnectionProvider>()
-                .GetConnection(CancellationToken.None);
+            DbConnection connection = await Connect();
+            DateTime today = QueriedDay(t0);
+            DateTime now = today.AddHours(12);
 
-            DateTime today = DateTime.UtcNow.Date;
-            DateTime now = DateTime.UtcNow;
-
-            var customerId = await connection.ExecuteScalarAsync<int>(
-                "INSERT INTO users (email, role, created, modified) VALUES (@email, 'Customer', @created, @created) RETURNING id",
-                new { email = $"{Guid.NewGuid()}@test.dk", created = now });
-            var serviceId = await connection.ExecuteScalarAsync<int>(
-                "INSERT INTO services (name, duration, created, modified) VALUES (@name, interval '1 hour', @created, @created) RETURNING id",
-                new { name = Guid.NewGuid().ToString(), created = now });
-            await connection.ExecuteAsync(
-                "INSERT INTO bookings (customerid, serviceid, created, modified, deleted) VALUES (@customerId, @serviceId, @created, @created, @created)",
-                new { customerId, serviceId, created = now });
+            int customerId = await InsertUser(connection, today.AddDays(-1));
+            int serviceId = await InsertService(connection, today.AddDays(-1));
+            await InsertBooking(connection, customerId, serviceId, now, deleted: now);
 
             actual = await _sut.GetToday(today, today.AddDays(1));
         }
@@ -97,23 +108,18 @@ public sealed class StatisticsRepositoryTests(ServiceProviderFixture serviceProv
         Assert.Equal(0, actual.Bookings);
     }
 
-    [Fact]
-    public async Task GIVEN_UserCreatedToday_WHEN_GetToday_THEN_CountsOne()
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_UserCreatedToday_WHEN_GetToday_THEN_CountsOne(DateTime t0)
     {
         await _transaction.Begin();
         TodayStatistics actual;
         try
         {
-            DbConnection connection = await serviceProvider.Services
-                .GetRequiredService<IConnectionProvider>()
-                .GetConnection(CancellationToken.None);
+            DbConnection connection = await Connect();
+            DateTime today = QueriedDay(t0);
 
-            DateTime today = DateTime.UtcNow.Date;
-            DateTime now = DateTime.UtcNow;
-
-            await connection.ExecuteAsync(
-                "INSERT INTO users (email, role, created, modified) VALUES (@email, 'Customer', @created, @created)",
-                new { email = $"{Guid.NewGuid()}@test.dk", created = now });
+            await InsertUser(connection, today.AddHours(12));
 
             actual = await _sut.GetToday(today, today.AddDays(1));
         }
@@ -122,26 +128,23 @@ public sealed class StatisticsRepositoryTests(ServiceProviderFixture serviceProv
             await _transaction.Rollback();
         }
 
+        Assert.Equal(0, actual.Bookings);
         Assert.Equal(1, actual.Contacts);
     }
 
-    [Fact]
-    public async Task GIVEN_DeletedUserCreatedToday_WHEN_GetToday_THEN_NotCounted()
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_DeletedUserCreatedToday_WHEN_GetToday_THEN_NotCounted(DateTime t0)
     {
         await _transaction.Begin();
         TodayStatistics actual;
         try
         {
-            DbConnection connection = await serviceProvider.Services
-                .GetRequiredService<IConnectionProvider>()
-                .GetConnection(CancellationToken.None);
+            DbConnection connection = await Connect();
+            DateTime today = QueriedDay(t0);
+            DateTime now = today.AddHours(12);
 
-            DateTime today = DateTime.UtcNow.Date;
-            DateTime now = DateTime.UtcNow;
-
-            await connection.ExecuteAsync(
-                "INSERT INTO users (email, role, created, modified, deleted) VALUES (@email, 'Customer', @created, @created, @created)",
-                new { email = $"{Guid.NewGuid()}@test.dk", created = now });
+            await InsertUser(connection, now, deleted: now);
 
             actual = await _sut.GetToday(today, today.AddDays(1));
         }
@@ -153,29 +156,21 @@ public sealed class StatisticsRepositoryTests(ServiceProviderFixture serviceProv
         Assert.Equal(0, actual.Contacts);
     }
 
-    [Fact]
-    public async Task GIVEN_BookingFromEarlierDay_WHEN_GetToday_THEN_NotCounted()
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_BookingFromEarlierDay_WHEN_GetToday_THEN_NotCounted(DateTime t0)
     {
         await _transaction.Begin();
         TodayStatistics actual;
         try
         {
-            DbConnection connection = await serviceProvider.Services
-                .GetRequiredService<IConnectionProvider>()
-                .GetConnection(CancellationToken.None);
-
-            DateTime today = DateTime.UtcNow.Date;
+            DbConnection connection = await Connect();
+            DateTime today = QueriedDay(t0);
             DateTime yesterday = today.AddDays(-1);
 
-            var customerId = await connection.ExecuteScalarAsync<int>(
-                "INSERT INTO users (email, role, created, modified) VALUES (@email, 'Customer', @created, @created) RETURNING id",
-                new { email = $"{Guid.NewGuid()}@test.dk", created = yesterday });
-            var serviceId = await connection.ExecuteScalarAsync<int>(
-                "INSERT INTO services (name, duration, created, modified) VALUES (@name, interval '1 hour', @created, @created) RETURNING id",
-                new { name = Guid.NewGuid().ToString(), created = yesterday });
-            await connection.ExecuteAsync(
-                "INSERT INTO bookings (customerid, serviceid, created, modified) VALUES (@customerId, @serviceId, @created, @created)",
-                new { customerId, serviceId, created = yesterday });
+            int customerId = await InsertUser(connection, yesterday);
+            int serviceId = await InsertService(connection, yesterday);
+            await InsertBooking(connection, customerId, serviceId, yesterday);
 
             actual = await _sut.GetToday(today, today.AddDays(1));
         }
@@ -185,5 +180,61 @@ public sealed class StatisticsRepositoryTests(ServiceProviderFixture serviceProv
         }
 
         Assert.Equal(0, actual.Bookings);
+    }
+
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_EarlierDayBookingRescheduledToday_WHEN_GetToday_THEN_NotCounted(DateTime t0)
+    {
+        await _transaction.Begin();
+        TodayStatistics actual;
+        try
+        {
+            DbConnection connection = await Connect();
+            DateTime today = QueriedDay(t0);
+            DateTime now = today.AddHours(12);
+            DateTime earlierDay = today.AddDays(-3);
+
+            int customerId = await InsertUser(connection, earlierDay);
+            int serviceId = await InsertService(connection, earlierDay);
+            // Reschedule: the new booking is created first, the old one is deleted moments later.
+            await InsertBooking(connection, customerId, serviceId, now);
+            await InsertBooking(connection, customerId, serviceId, earlierDay, deleted: now.AddSeconds(2));
+
+            actual = await _sut.GetToday(today, today.AddDays(1));
+        }
+        finally
+        {
+            await _transaction.Rollback();
+        }
+
+        Assert.Equal(0, actual.Bookings);
+    }
+
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_TodayBookingRescheduledToday_WHEN_GetToday_THEN_CountedOnce(DateTime t0)
+    {
+        await _transaction.Begin();
+        TodayStatistics actual;
+        try
+        {
+            DbConnection connection = await Connect();
+            DateTime today = QueriedDay(t0);
+            DateTime now = today.AddHours(12);
+
+            int customerId = await InsertUser(connection, today.AddDays(-3));
+            int serviceId = await InsertService(connection, today.AddDays(-3));
+            await InsertBooking(connection, customerId, serviceId, now);
+            await InsertBooking(connection, customerId, serviceId, now.AddHours(-1), deleted: now.AddSeconds(2));
+
+            actual = await _sut.GetToday(today, today.AddDays(1));
+        }
+        finally
+        {
+            await _transaction.Rollback();
+        }
+
+        Assert.Equal(1, actual.Bookings);
     }
 }
