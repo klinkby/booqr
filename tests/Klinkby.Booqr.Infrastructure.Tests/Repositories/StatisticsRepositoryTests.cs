@@ -29,7 +29,7 @@ public sealed class StatisticsRepositoryTests(ServiceProviderFixture serviceProv
             "INSERT INTO services (name, duration, created, modified) VALUES (@name, interval '1 hour', @created, @created) RETURNING id",
             new { name = Guid.NewGuid().ToString(), created });
 
-    private static Task InsertBooking(DbConnection connection, int customerId, int serviceId, DateTime created,
+    private static Task<int> InsertBooking(DbConnection connection, int customerId, int serviceId, DateTime created,
         DateTime? deleted = null) =>
         connection.ExecuteAsync(
             "INSERT INTO bookings (customerid, serviceid, created, modified, deleted) VALUES (@customerId, @serviceId, @created, @created, @deleted)",
