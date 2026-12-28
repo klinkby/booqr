@@ -30,6 +30,7 @@ internal static class Routing
         MapEmployees(baseRoute);
         MapLocations(baseRoute);
         MapServices(baseRoute);
+        MapStatistics(baseRoute);
         MapTakeout(baseRoute);
         MapUsers(baseRoute);
         MapVacancies(baseRoute);
@@ -385,6 +386,26 @@ internal static class Routing
             .ProducesValidationProblem()
             .WithName("deleteService")
             .WithSummary("Delete a service");
+    }
+
+    private static void MapStatistics(IEndpointRouteBuilder app)
+    {
+        const string resourceName = "statistics";
+
+        RouteGroupBuilder group = app
+            .MapGroup(resourceName)
+            .WithTags("Statistics")
+            .WithDescription("Statistics");
+
+        group.MapGet("today",
+                static (GetTodayStatisticsCommand command,
+                    CancellationToken cancellation) => command
+                    .Execute(new GetTodayStatisticsRequest(), cancellation)
+                    .ToOk())
+            .RequireAuthorization(UserRole.Employee)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .WithName("getTodayStatistics")
+            .WithSummary("Count bookings and contacts created today (staff only)");
     }
 
     private static void MapTakeout(IEndpointRouteBuilder app)
