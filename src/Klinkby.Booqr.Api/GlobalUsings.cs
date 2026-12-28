@@ -8,6 +8,7 @@ global using Klinkby.Booqr.Application.Commands.Auth;
 global using Klinkby.Booqr.Application.Commands.Bookings;
 global using Klinkby.Booqr.Application.Commands.Locations;
 global using Klinkby.Booqr.Application.Commands.Services;
+global using Klinkby.Booqr.Application.Commands.Statistics;
 global using Klinkby.Booqr.Application.Commands.Takeout;
 global using Klinkby.Booqr.Application.Commands.Users;
 global using Klinkby.Booqr.Application.Commands.Vacancies;
