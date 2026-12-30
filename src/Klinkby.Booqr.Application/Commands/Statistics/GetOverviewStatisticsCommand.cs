@@ -18,9 +18,9 @@ public sealed class GetOverviewStatisticsCommand(
         DateTime now = timeProvider.GetUtcNow().UtcDateTime;
         DateOnly today = MailTime.LocalDate(now);
         (DateTime todayFrom, DateTime todayTo) = MailTime.DayRangeUtc(today);
-        DateTime next7To = todayFrom.AddDays(7);
-        DateTime last30From = todayFrom.AddDays(-29);
-        DateTime freedTo = todayFrom.AddDays(30);
+        DateTime next7To = MailTime.DayRangeUtc(today.AddDays(7)).From;
+        DateTime last30From = MailTime.DayRangeUtc(today.AddDays(-29)).From;
+        DateTime freedTo = MailTime.DayRangeUtc(today.AddDays(30)).From;
         DateOnly monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
         DateTime weeksFrom = MailTime.DayRangeUtc(monday.AddDays(-77)).From;
         DateTime weeksTo = MailTime.DayRangeUtc(monday.AddDays(7)).From;
@@ -30,11 +30,14 @@ public sealed class GetOverviewStatisticsCommand(
         // before starting the next. Never Task.WhenAll: each business has only 3 connections.
         TodayOverview todayOverview = await statistics.GetTodayOverview(now, todayFrom, todayTo, cancellation);
         IReadOnlyList<BookedTimeOverview> bookedTime = await statistics.GetBookedTimeNext7Days(now, next7To, cancellation);
-        IReadOnlyList<WeekOverview> weeks = await statistics.GetWeeklyOverview(weeksFrom, weeksTo, now, Zone, cancellation);
+        IReadOnlyList<WeekTotals> weekTotals = await statistics.GetWeeklyOverview(weeksFrom, weeksTo, now, Zone, cancellation);
         IReadOnlyList<NextAvailableOverview> nextAvailable = await statistics.GetNextAvailable(now, horizonTo, cancellation);
         IReadOnlyList<FreedSlotOverview> freedSlots = await statistics.GetFreedSlots(now, freedTo, cancellation);
         CancellationOverview cancellations = await statistics.GetCancellationsLast30Days(last30From, now, cancellation);
         NewCustomersOverview newCustomers = await statistics.GetNewCustomersLast30Days(last30From, now, cancellation);
+
+        IReadOnlyList<WeekOverview> weeks = [.. weekTotals.Select(w => new WeekOverview(
+            MailTime.LocalDate(w.WeekStart), w.Appointments, w.Upcoming, w.BookedMinutes, w.FreeMinutes))];
 
         return new OverviewStatistics(todayOverview, bookedTime, weeks, nextAvailable, freedSlots, cancellations, newCustomers);
     }

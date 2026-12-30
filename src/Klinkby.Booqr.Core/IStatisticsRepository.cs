@@ -16,8 +16,11 @@ public sealed record TodayOverview(int Appointments, int BookedMinutes, int Rema
 /// <summary>Widget 2: booked and opened minutes for the next 7 days, per employee.</summary>
 public sealed record BookedTimeOverview(int EmployeeId, int BookedMinutes, int OpenedMinutes);
 
-/// <summary>Widget 3: booked and free minutes for one week, by appointment date.</summary>
-public sealed record WeekOverview(DateTime WeekStart, int Appointments, int Upcoming, int BookedMinutes, int FreeMinutes);
+/// <summary>One week as the repository returns it; <c>WeekStart</c> is the UTC instant of the Danish Monday midnight.</summary>
+public sealed record WeekTotals(DateTime WeekStart, int Appointments, int Upcoming, int BookedMinutes, int FreeMinutes);
+
+/// <summary>Widget 3: booked and free minutes for one week, by appointment date; <c>WeekStart</c> is the Danish Monday.</summary>
+public sealed record WeekOverview(DateOnly WeekStart, int Appointments, int Upcoming, int BookedMinutes, int FreeMinutes);
 
 /// <summary>Widget 4: first bookable start time for a service, or null when none exists.</summary>
 public sealed record NextAvailableOverview(int ServiceId, DateTime? NextStart);
@@ -62,7 +65,7 @@ public interface IStatisticsRepository : IRepository
     Task<IReadOnlyList<BookedTimeOverview>> GetBookedTimeNext7Days(DateTime now, DateTime next7To, CancellationToken cancellation = default);
 
     /// <summary>Widget 3: booked and free minutes for the last 12 weeks including the running one.</summary>
-    Task<IReadOnlyList<WeekOverview>> GetWeeklyOverview(DateTime weeksFrom, DateTime weeksTo, DateTime now, string zone, CancellationToken cancellation = default);
+    Task<IReadOnlyList<WeekTotals>> GetWeeklyOverview(DateTime weeksFrom, DateTime weeksTo, DateTime now, string zone, CancellationToken cancellation = default);
 
     /// <summary>Widget 4: first bookable time per service, looking about 7 months ahead.</summary>
     Task<IReadOnlyList<NextAvailableOverview>> GetNextAvailable(DateTime now, DateTime horizonTo, CancellationToken cancellation = default);

@@ -64,11 +64,11 @@ internal sealed class StatisticsRepository(IConnectionProvider connectionProvide
         return rows.AsList();
     }
 
-    public async Task<IReadOnlyList<WeekOverview>> GetWeeklyOverview(DateTime weeksFrom, DateTime weeksTo, DateTime now, string zone,
+    public async Task<IReadOnlyList<WeekTotals>> GetWeeklyOverview(DateTime weeksFrom, DateTime weeksTo, DateTime now, string zone,
         CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
-        IEnumerable<WeekOverview> rows = await connection.QueryAsync<WeekOverview>(
+        IEnumerable<WeekTotals> rows = await connection.QueryAsync<WeekTotals>(
             $"""
              SELECT w.weekstart,
                     COALESCE(c.appointments, 0) AS appointments, COALESCE(c.upcoming, 0) AS upcoming,

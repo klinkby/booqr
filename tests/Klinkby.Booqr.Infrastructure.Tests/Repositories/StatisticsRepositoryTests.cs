@@ -264,7 +264,7 @@ public sealed class StatisticsRepositoryTests(ServiceProviderFixture serviceProv
     public async Task GIVEN_NoRows_WHEN_GetWeeklyOverview_THEN_Returns12WeeksOfZeros(DateTime t0)
     {
         await _transaction.Begin();
-        IReadOnlyList<WeekOverview> actual;
+        IReadOnlyList<WeekTotals> actual;
         try
         {
             DateTime now = QueriedDay(t0).AddHours(12);
