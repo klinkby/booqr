@@ -406,6 +406,17 @@ internal static class Routing
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .WithName("getTodayStatistics")
             .WithSummary("Count bookings and contacts created today (staff only)");
+
+        // The overview compares employees, so it is admin-only, enforced server-side.
+        group.MapGet("overview",
+                static (GetOverviewStatisticsCommand command,
+                    CancellationToken cancellation) => command
+                    .Execute(new GetOverviewStatisticsRequest(), cancellation)
+                    .ToOk())
+            .RequireAuthorization(UserRole.Admin)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .WithName("getOverviewStatistics")
+            .WithSummary("Key business figures for the admin overview page (admin only)");
     }
 
     private static void MapTakeout(IEndpointRouteBuilder app)

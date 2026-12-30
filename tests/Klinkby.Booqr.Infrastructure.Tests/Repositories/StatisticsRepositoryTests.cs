@@ -237,4 +237,153 @@ public sealed class StatisticsRepositoryTests(ServiceProviderFixture serviceProv
 
         Assert.Equal(1, actual.Bookings);
     }
+
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_NoRows_WHEN_GetTodayOverview_THEN_ReturnsZeros(DateTime t0)
+    {
+        await _transaction.Begin();
+        TodayOverview actual;
+        try
+        {
+            DateTime today = QueriedDay(t0);
+            actual = await _sut.GetTodayOverview(today.AddHours(12), today, today.AddDays(1));
+        }
+        finally
+        {
+            await _transaction.Rollback();
+        }
+
+        Assert.Equal(0, actual.Appointments);
+        Assert.Equal(0, actual.BookedMinutes);
+        Assert.Equal(0, actual.RemainingFreeMinutes);
+    }
+
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_NoRows_WHEN_GetWeeklyOverview_THEN_Returns12WeeksOfZeros(DateTime t0)
+    {
+        await _transaction.Begin();
+        IReadOnlyList<WeekOverview> actual;
+        try
+        {
+            DateTime now = QueriedDay(t0).AddHours(12);
+            DateTime weeksFrom = now.AddDays(-77);
+            DateTime weeksTo = now.AddDays(7);
+            actual = await _sut.GetWeeklyOverview(weeksFrom, weeksTo, now, "Europe/Copenhagen");
+        }
+        finally
+        {
+            await _transaction.Rollback();
+        }
+
+        Assert.Equal(12, actual.Count);
+        Assert.All(actual, w =>
+        {
+            Assert.Equal(0, w.Appointments);
+            Assert.Equal(0, w.BookedMinutes);
+            Assert.Equal(0, w.FreeMinutes);
+        });
+    }
+
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_NoRows_WHEN_GetCancellationsLast30Days_THEN_ReturnsZeros(DateTime t0)
+    {
+        await _transaction.Begin();
+        CancellationOverview actual;
+        try
+        {
+            DateTime now = QueriedDay(t0).AddHours(12);
+            actual = await _sut.GetCancellationsLast30Days(now.AddDays(-29), now);
+        }
+        finally
+        {
+            await _transaction.Rollback();
+        }
+
+        Assert.Equal(0, actual.Total);
+        Assert.Equal(0, actual.Cancelled);
+    }
+
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_NoRows_WHEN_GetNewCustomersLast30Days_THEN_ReturnsZeros(DateTime t0)
+    {
+        await _transaction.Begin();
+        NewCustomersOverview actual;
+        try
+        {
+            DateTime now = QueriedDay(t0).AddHours(12);
+            actual = await _sut.GetNewCustomersLast30Days(now.AddDays(-29), now);
+        }
+        finally
+        {
+            await _transaction.Rollback();
+        }
+
+        Assert.Equal(0, actual.SignUps);
+        Assert.Equal(0, actual.WithBooking);
+    }
+
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_NoRows_WHEN_GetBookedTimeNext7Days_THEN_ReturnsEmpty(DateTime t0)
+    {
+        await _transaction.Begin();
+        IReadOnlyList<BookedTimeOverview> actual;
+        try
+        {
+            DateTime now = QueriedDay(t0).AddHours(12);
+            actual = await _sut.GetBookedTimeNext7Days(now, now.AddDays(7));
+        }
+        finally
+        {
+            await _transaction.Rollback();
+        }
+
+        Assert.Empty(actual);
+    }
+
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_NoRows_WHEN_GetNextAvailable_THEN_ReturnsServicesWithNull(DateTime t0)
+    {
+        await _transaction.Begin();
+        IReadOnlyList<NextAvailableOverview> actual;
+        try
+        {
+            DbConnection connection = await Connect();
+            DateTime now = QueriedDay(t0).AddHours(12);
+            await InsertService(connection, now.AddDays(-1));
+
+            actual = await _sut.GetNextAvailable(now, now.AddMonths(7));
+        }
+        finally
+        {
+            await _transaction.Rollback();
+        }
+
+        Assert.Single(actual);
+        Assert.Null(actual[0].NextStart);
+    }
+
+    [Theory]
+    [IntegrationAutoData]
+    public async Task GIVEN_NoRows_WHEN_GetFreedSlots_THEN_ReturnsEmpty(DateTime t0)
+    {
+        await _transaction.Begin();
+        IReadOnlyList<FreedSlotOverview> actual;
+        try
+        {
+            DateTime now = QueriedDay(t0).AddHours(12);
+            actual = await _sut.GetFreedSlots(now, now.AddDays(30));
+        }
+        finally
+        {
+            await _transaction.Rollback();
+        }
+
+        Assert.Empty(actual);
+    }
 }
