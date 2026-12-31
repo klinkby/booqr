@@ -410,9 +410,14 @@ internal static class Routing
         // The overview compares employees, so it is admin-only, enforced server-side.
         group.MapGet("overview",
                 static (GetOverviewStatisticsCommand command,
-                    CancellationToken cancellation) => command
-                    .Execute(new GetOverviewStatisticsRequest(), cancellation)
-                    .ToOk())
+                    HttpContext context,
+                    CancellationToken cancellation) =>
+                {
+                    context.SetNoStore();
+                    return command
+                        .Execute(new GetOverviewStatisticsRequest(), cancellation)
+                        .ToOk();
+                })
             .RequireAuthorization(UserRole.Admin)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .WithName("getOverviewStatistics")
