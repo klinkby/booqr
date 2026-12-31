@@ -213,6 +213,35 @@ public sealed class OverviewStatisticsRepositoryTests(ServiceProviderFixture ser
     }
 
     [Fact]
+    public async Task GIVEN_DeletedLocationOrService_WHEN_GetFreedSlots_THEN_LeftOut()
+    {
+        var (expected, actual) = await RolledBack(async db =>
+        {
+            Business open = await Business.Create(db);
+            Business closedLocation = await Business.Create(db);
+            Business retiredService = await Business.Create(db);
+            int openEmployee = await InsertUser(db, "Employee");
+            int closedEmployee = await InsertUser(db, "Employee");
+            int retiredEmployee = await InsertUser(db, "Employee");
+            foreach ((Business b, int employee) in new[]
+                     { (open, openEmployee), (closedLocation, closedEmployee), (retiredService, retiredEmployee) })
+            {
+                await b.Book(employee, "2027-01-14T09:00Z", "2027-01-14T10:00Z", deleted: Now);
+                await b.Free(employee, "2027-01-14T09:00Z", "2027-01-14T10:00Z");
+            }
+
+            await db.ExecuteAsync("UPDATE locations SET deleted = @Now WHERE id = @LocationId", new { Now, closedLocation.LocationId });
+            await db.ExecuteAsync("UPDATE services SET deleted = @Now WHERE id = @ServiceId", new { Now, retiredService.ServiceId });
+
+            var slot = new FreedSlotOverview(Utc("2027-01-14T09:00Z"), Utc("2027-01-14T10:00Z"), openEmployee,
+                open.LocationId, open.ServiceId);
+            return (slot, await _sut.GetFreedSlots(Now, FreedTo));
+        });
+
+        Assert.Equal(expected, Assert.Single(actual));
+    }
+
+    [Fact]
     public async Task GIVEN_CancelledAppointment_WHEN_GetCancellations_THEN_Counted()
     {
         CancellationOverview actual = await RolledBack(async db =>

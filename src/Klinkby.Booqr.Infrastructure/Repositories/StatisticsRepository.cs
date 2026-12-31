@@ -134,13 +134,16 @@ internal sealed class StatisticsRepository(IConnectionProvider connectionProvide
         CancellationToken cancellation = default)
     {
         DbConnection connection = await connectionProvider.GetConnection(cancellation);
+        // Deleted services are filtered after the limit, so bookings is read for at most 20 rows;
+        // the list may then be shorter than 20.
         IEnumerable<FreedSlotOverview> rows = await connection.QueryAsync<FreedSlotOverview>(
             $"""
              WITH free AS MATERIALIZED (
-                 SELECT employeeid, locationid, starttime, endtime
-                 FROM calendar
-                 WHERE deleted IS NULL AND bookingid IS NULL
-                   AND starttime >= @now - interval '7 days' AND starttime < @freedTo AND endtime > @now),
+                 SELECT c.employeeid, c.locationid, c.starttime, c.endtime
+                 FROM calendar c
+                 JOIN locations l ON l.id = c.locationid AND l.deleted IS NULL
+                 WHERE c.deleted IS NULL AND c.bookingid IS NULL
+                   AND c.starttime >= @now - interval '7 days' AND c.starttime < @freedTo AND c.endtime > @now),
              freed AS MATERIALIZED (
                  SELECT DISTINCT ON (starttime, employeeid, endtime) starttime, endtime, employeeid, locationid, bookingid
                  FROM calendar
@@ -155,7 +158,9 @@ internal sealed class StatisticsRepository(IConnectionProvider connectionProvide
                  ORDER BY x.starttime, x.employeeid, x.endtime
                  LIMIT 20)
              SELECT t.starttime, t.endtime, t.employeeid, t.locationid, b.serviceid
-             FROM top t JOIN bookings b ON b.id = t.bookingid
+             FROM top t
+             JOIN bookings b ON b.id = t.bookingid
+             JOIN services s ON s.id = b.serviceid AND s.deleted IS NULL
              ORDER BY t.starttime, t.employeeid, t.endtime
              """,
             new { now, freedTo });
