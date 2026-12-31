@@ -56,46 +56,17 @@ public class OverviewEndpointsAuthorizationTests
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    [Fact]
-    public async Task GIVEN_CustomerToken_WHEN_GettingOverview_THEN_Forbidden()
+    [Theory]
+    [InlineData(UserRole.Customer)]
+    [InlineData(UserRole.Employee)]
+    [InlineData(null)]
+    public async Task GIVEN_NonAdminToken_WHEN_GettingOverview_THEN_Forbidden(string? role)
     {
         // Arrange
         await using WebApiFixture fixture = new();
         using HttpClient client = fixture.CreateClient();
         client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", TestAuth.CreateToken(2, UserRole.Customer));
-
-        // Act
-        HttpResponseMessage response = await client.GetAsync(new Uri(Path, UriKind.Relative));
-
-        // Assert
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task GIVEN_EmployeeToken_WHEN_GettingOverview_THEN_Forbidden()
-    {
-        // Arrange
-        await using WebApiFixture fixture = new();
-        using HttpClient client = fixture.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", TestAuth.CreateToken(2, UserRole.Employee));
-
-        // Act
-        HttpResponseMessage response = await client.GetAsync(new Uri(Path, UriKind.Relative));
-
-        // Assert
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task GIVEN_TokenWithoutRole_WHEN_GettingOverview_THEN_Forbidden()
-    {
-        // Arrange
-        await using WebApiFixture fixture = new();
-        using HttpClient client = fixture.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", TestAuth.CreateToken(2, role: null));
+            new AuthenticationHeaderValue("Bearer", TestAuth.CreateToken(2, role));
 
         // Act
         HttpResponseMessage response = await client.GetAsync(new Uri(Path, UriKind.Relative));

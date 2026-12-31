@@ -42,6 +42,7 @@ internal static class MailTime
     internal static (DateTime From, DateTime To) DayRangeUtc(DateOnly date) =>
         (ToUtc(date), ToUtc(date.AddDays(1)));
 
-    private static DateTime ToUtc(DateOnly date) =>
+    /// <summary>The UTC instant of midnight at the start of a Danish calendar date.</summary>
+    internal static DateTime ToUtc(DateOnly date) =>
         TimeZoneInfo.ConvertTimeToUtc(date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), Copenhagen);
 }

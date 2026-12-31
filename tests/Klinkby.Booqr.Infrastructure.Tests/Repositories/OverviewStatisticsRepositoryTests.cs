@@ -329,6 +329,7 @@ public sealed class OverviewStatisticsRepositoryTests(ServiceProviderFixture ser
 
             Assert.Equal(new TodayOverview(0, 0, 0), seenByA.Today);
             Assert.Empty(seenByA.BookedTime);
+            Assert.Equal(12, seenByA.Weeks.Count);
             Assert.All(seenByA.Weeks, w => Assert.Equal(new WeekTotals(w.WeekStart, 0, 0, 0, 0), w));
             Assert.DoesNotContain(seenByA.NextAvailable, x => x.ServiceId == b.ServiceId);
             Assert.Empty(seenByA.FreedSlots);
