@@ -31,7 +31,7 @@ public sealed record FreedSlotOverview(DateTime StartTime, DateTime EndTime, int
 /// <summary>Widget 6: total and cancelled appointment counts for the last 30 days.</summary>
 public sealed record CancellationOverview(int Total, int Cancelled);
 
-/// <summary>Widget 7: sign-ups and sign-ups with a booking, last 30 days.</summary>
+/// <summary>Widget 7: sign-ups and sign-ups with a booking that is not cancelled, last 30 days.</summary>
 public sealed record NewCustomersOverview(int SignUps, int WithBooking);
 
 /// <summary>The full admin overview: seven widgets in one response.</summary>
@@ -76,6 +76,6 @@ public interface IStatisticsRepository : IRepository
     /// <summary>Widget 6: share of appointments in the last 30 days that were cancelled, by appointment date.</summary>
     Task<CancellationOverview> GetCancellationsLast30Days(DateTime last30From, DateTime now, CancellationToken cancellation = default);
 
-    /// <summary>Widget 7: customers who signed up in the last 30 days and have a booking.</summary>
+    /// <summary>Widget 7: customers who signed up in the last 30 days, and how many have a booking that is not cancelled.</summary>
     Task<NewCustomersOverview> GetNewCustomersLast30Days(DateTime last30From, DateTime now, CancellationToken cancellation = default);
 }

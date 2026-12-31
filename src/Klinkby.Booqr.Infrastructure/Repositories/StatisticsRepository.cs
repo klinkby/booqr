@@ -199,7 +199,7 @@ internal sealed class StatisticsRepository(IConnectionProvider connectionProvide
         return await connection.QuerySingleAsync<NewCustomersOverview>(
             $"""
              SELECT count(*)::int AS signups,
-                    (count(*) FILTER (WHERE EXISTS (SELECT 1 FROM bookings b WHERE b.customerid = u.id)))::int AS withbooking
+                    (count(*) FILTER (WHERE EXISTS (SELECT 1 FROM bookings b WHERE b.customerid = u.id AND b.deleted IS NULL)))::int AS withbooking
              FROM (SELECT id, count(*) OVER (PARTITION BY created) AS samecreated
                    FROM users
                    WHERE created >= @last30From

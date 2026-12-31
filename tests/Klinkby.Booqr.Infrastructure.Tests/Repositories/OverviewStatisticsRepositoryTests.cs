@@ -275,14 +275,15 @@ public sealed class OverviewStatisticsRepositoryTests(ServiceProviderFixture ser
     }
 
     [Fact]
-    public async Task GIVEN_SignUps_WHEN_GetNewCustomers_THEN_SkipsRestoredRows()
+    public async Task GIVEN_SignUps_WHEN_GetNewCustomers_THEN_SkipsRestoredRowsAndCancelledBookings()
     {
         NewCustomersOverview actual = await RolledBack(async db =>
         {
             Business b = await Business.Create(db); // its customer was created long ago
             var booked = await InsertUser(db, created: Utc("2027-01-05T09:00Z"));
             await InsertBooking(db, booked, b.ServiceId, Before);
-            await InsertUser(db, created: Utc("2027-01-06T09:00Z"));
+            var cancelled = await InsertUser(db, created: Utc("2027-01-06T09:00Z"));
+            await InsertBooking(db, cancelled, b.ServiceId, Before, deleted: Now);
             DateTime restored = Utc("2027-01-07T09:00Z");
             await InsertBooking(db, await InsertUser(db, created: restored), b.ServiceId, Before);
             await InsertUser(db, created: restored);
