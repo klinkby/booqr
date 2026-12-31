@@ -37,6 +37,7 @@ namespace Klinkby.Booqr.Api.Util;
 [JsonSerializable(typeof(TakeoutDocument))]
 [JsonSerializable(typeof(TenantResponse))]
 [JsonSerializable(typeof(TodayStatistics))]
+[JsonSerializable(typeof(OverviewStatistics))]
 [JsonSerializable(typeof(UpdateLocationRequest))]
 [JsonSerializable(typeof(UpdateServiceRequest))]
 [JsonSerializable(typeof(UpdateUserProfileRequest))]
