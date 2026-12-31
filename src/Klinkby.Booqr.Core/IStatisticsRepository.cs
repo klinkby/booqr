@@ -64,7 +64,7 @@ public interface IStatisticsRepository : IRepository
     /// <summary>Widget 2: booked and opened minutes from now to the end of the 6th day after today, per employee.</summary>
     Task<IReadOnlyList<BookedTimeOverview>> GetBookedTimeNext7Days(DateTime now, DateTime next7To, CancellationToken cancellation = default);
 
-    /// <summary>Widget 3: booked and free minutes for the last 12 weeks including the running one.</summary>
+    /// <summary>Widget 3: booked and free minutes per week, for every week in the range.</summary>
     Task<IReadOnlyList<WeekTotals>> GetWeeklyOverview(DateTime weeksFrom, DateTime weeksTo, DateTime now, string zone, CancellationToken cancellation = default);
 
     /// <summary>Widget 4: first bookable time per service, looking about 7 months ahead.</summary>

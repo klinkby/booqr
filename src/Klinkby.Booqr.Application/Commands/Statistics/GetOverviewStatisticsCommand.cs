@@ -20,8 +20,8 @@ public sealed class GetOverviewStatisticsCommand(
         DateTime last30From = MailTime.ToUtc(today.AddDays(-29));
         DateTime freedTo = MailTime.ToUtc(today.AddDays(30));
         DateOnly monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
-        DateTime weeksFrom = MailTime.ToUtc(monday.AddDays(-77));
-        DateTime weeksTo = MailTime.ToUtc(monday.AddDays(7));
+        DateTime weeksFrom = MailTime.ToUtc(monday.AddDays(-28));
+        DateTime weeksTo = MailTime.ToUtc(monday.AddDays(35));
         DateTime horizonTo = MailTime.ToUtc(new DateOnly(today.Year, today.Month, 1).AddMonths(7));
 
         // Run the seven queries one after another on the one connection, finishing each

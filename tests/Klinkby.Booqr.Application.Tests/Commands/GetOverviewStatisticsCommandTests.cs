@@ -25,22 +25,22 @@ public class GetOverviewStatisticsCommandTests
     [Theory]
     // Ordinary winter day, Wednesday 13 January 2027
     [InlineData("2027-01-13T10:00Z", "2027-01-12T23:00Z", "2027-01-13T23:00Z", "2027-01-19T23:00Z", "2026-12-14T23:00Z",
-        "2027-02-11T23:00Z", "2026-10-25T23:00Z", "2027-01-17T23:00Z", "2027-07-31T22:00Z")]
+        "2027-02-11T23:00Z", "2026-12-13T23:00Z", "2027-02-14T23:00Z", "2027-07-31T22:00Z")]
     // Clocks go back on 25 October 2026, inside the 7- and 30-day windows
     [InlineData("2026-10-21T10:00Z", "2026-10-20T22:00Z", "2026-10-21T22:00Z", "2026-10-27T23:00Z", "2026-09-21T22:00Z",
-        "2026-11-19T23:00Z", "2026-08-02T22:00Z", "2026-10-25T23:00Z", "2027-04-30T22:00Z")]
+        "2026-11-19T23:00Z", "2026-09-20T22:00Z", "2026-11-22T23:00Z", "2027-04-30T22:00Z")]
     // Clocks go forward on 28 March 2027, inside the 7- and 30-day windows
     [InlineData("2027-03-24T10:00Z", "2027-03-23T23:00Z", "2027-03-24T23:00Z", "2027-03-30T22:00Z", "2027-02-22T23:00Z",
-        "2027-04-22T22:00Z", "2027-01-03T23:00Z", "2027-03-28T22:00Z", "2027-09-30T22:00Z")]
+        "2027-04-22T22:00Z", "2027-02-21T23:00Z", "2027-04-25T22:00Z", "2027-09-30T22:00Z")]
     // Shortly after a change: the last 30 days start in summer time
     [InlineData("2026-11-04T10:00Z", "2026-11-03T23:00Z", "2026-11-04T23:00Z", "2026-11-10T23:00Z", "2026-10-05T22:00Z",
-        "2026-12-03T23:00Z", "2026-08-16T22:00Z", "2026-11-08T23:00Z", "2027-05-31T22:00Z")]
+        "2026-12-03T23:00Z", "2026-10-04T22:00Z", "2026-12-06T23:00Z", "2027-05-31T22:00Z")]
     // Sunday 10 January 2027 at 23:30 Danish time: the week's Monday is 4 January
     [InlineData("2027-01-10T22:30Z", "2027-01-09T23:00Z", "2027-01-10T23:00Z", "2027-01-16T23:00Z", "2026-12-11T23:00Z",
-        "2027-02-08T23:00Z", "2026-10-18T22:00Z", "2027-01-10T23:00Z", "2027-07-31T22:00Z")]
+        "2027-02-08T23:00Z", "2026-12-06T23:00Z", "2027-02-07T23:00Z", "2027-07-31T22:00Z")]
     // 30 June in UTC, but already 1 July in Denmark
     [InlineData("2026-06-30T22:30Z", "2026-06-30T22:00Z", "2026-07-01T22:00Z", "2026-07-07T22:00Z", "2026-06-01T22:00Z",
-        "2026-07-30T22:00Z", "2026-04-12T22:00Z", "2026-07-05T22:00Z", "2027-01-31T23:00Z")]
+        "2026-07-30T22:00Z", "2026-05-31T22:00Z", "2026-08-02T22:00Z", "2027-01-31T23:00Z")]
     public async Task GIVEN_Now_WHEN_Execute_THEN_QueriesDanishMidnights(string now, string todayFrom, string todayTo,
         string next7To, string last30From, string freedTo, string weeksFrom, string weeksTo, string horizonTo)
     {
