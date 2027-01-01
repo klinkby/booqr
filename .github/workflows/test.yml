@@ -42,7 +42,7 @@ jobs:
         run: dotnet test --no-build --verbosity normal --coverage --coverage-output-format cobertura --coverage-settings ${{ github.workspace }}/coverage.config --results-directory ${{ github.workspace }}/coverage
 
       - name: Upload coverage reports
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
         if: success()
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
